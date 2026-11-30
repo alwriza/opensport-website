@@ -35,6 +35,8 @@ import VerifyEmail from "./pages/VerifyEmail";
 import Login from "./pages/Login";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import DeleteAccount from "./pages/DeleteAccount";
+import { NativeChrome } from "@/native/NativeChrome";
 import Footer from "@/components/ui/Footer";
 import { DemoProvider } from "@/demo/DemoContext";
 import { OnboardingTour } from "@/components/onboarding/OnboardingTour";
@@ -59,6 +61,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
         <ScrollToTop />
+        <NativeChrome />
         <div className="min-h-screen bg-background">
           <Navbar />
           <Routes>
@@ -91,6 +94,7 @@ const App = () => (
             <Route path="/about" element={<About />} />
             <Route path="/privacy" element={<PrivacyPolicy />} />
             <Route path="/terms" element={<TermsOfService />} />
+            <Route path="/delete-account" element={<DeleteAccount />} />
 
             {/* Demo Routes (no Clerk auth required) */}
             <Route path="/demo" element={<DemoProvider><Outlet /></DemoProvider>}>

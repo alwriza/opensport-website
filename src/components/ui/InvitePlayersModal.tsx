@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, Copy, Mail, Link as LinkIcon } from "lucide-react";
+import { SITE_URL } from "@/lib/site";
 
 interface InvitePlayersModalProps {
     open: boolean;
@@ -38,7 +39,7 @@ export function InvitePlayersModal({ open, onClose, team, onSuccess }: InvitePla
 
     // Copy invite link to clipboard
     const copyInviteLink = () => {
-        const link = `${window.location.origin}/join-team?code=${team.invite_code}`;
+        const link = `${SITE_URL}/join-team?code=${team.invite_code}`;
         navigator.clipboard.writeText(link);
         toast({
             title: t("inviteModal.linkTab.copyToast.title"),
@@ -58,7 +59,7 @@ export function InvitePlayersModal({ open, onClose, team, onSuccess }: InvitePla
                     email,
                     team_name: team.name,
                     invite_code: team.invite_code,
-                    origin: window.location.origin,
+                    origin: SITE_URL,
                 },
             });
 
@@ -222,7 +223,7 @@ export function InvitePlayersModal({ open, onClose, team, onSuccess }: InvitePla
                             <Label>{t("inviteModal.linkTab.label")}</Label>
                             <div className="flex items-center gap-2">
                                 <Input
-                                    value={`${window.location.origin}/join-team?code=${team.invite_code}`}
+                                    value={`${SITE_URL}/join-team?code=${team.invite_code}`}
                                     readOnly
                                     className="text-sm"
                                 />
