@@ -73,6 +73,8 @@ jobs:
             sleep 25
             adb exec-out screencap -p > android-launch.png
             adb logcat -d -s Capacitor:* Capacitor/Console:* chromium:* > android-logcat.txt || true
+            tail -40 android-logcat.txt
+            convert android-launch.png -resize 360x android-small.png && echo "SCREENSHOT_BEGIN $(base64 -w0 android-small.png) SCREENSHOT_END"
       - uses: actions/upload-artifact@v4
         with: { name: android-screenshot, path: "android-*" }
 
@@ -104,6 +106,7 @@ jobs:
           xcrun simctl launch "$DEVICE" app.opensport
           sleep 25
           xcrun simctl io "$DEVICE" screenshot ios-launch.png
+          sips -Z 720 ios-launch.png --out ios-small.png > /dev/null && echo "SCREENSHOT_BEGIN $(base64 -i ios-small.png) SCREENSHOT_END"
       - uses: actions/upload-artifact@v4
         with: { name: ios-screenshot, path: ios-launch.png }
 
