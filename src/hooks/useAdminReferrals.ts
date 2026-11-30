@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { SITE_URL } from "@/lib/site";
 
 /**
  * Admin side of the creator referral program. Everything goes through the
@@ -10,8 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
  */
 const db = () => supabase as unknown as SupabaseClient;
 
-export const SITE_URL = (import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined) || "https://opensport.app";
-export const referralUrl = (code: string) => `${SITE_URL.replace(/\/$/, "")}/?ref=${code}`;
+export const referralUrl = (code: string) => `${SITE_URL}/?ref=${code}`;
 
 export type CreatorStatus = "active" | "paused" | "blocked";
 export type ActivationStatus = "pending" | "approved" | "rejected" | "paid";

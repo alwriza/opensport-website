@@ -1,0 +1,32 @@
+{
+  "delete": {
+    "menu": "Delete account",
+    "title": "Delete your account",
+    "intro": "Your account is deleted completely and immediately. It cannot be restored.",
+    "whatTitle": "What gets deleted",
+    "what": [
+      "Your profile and sign-in details",
+      "All uploaded videos and their analyses",
+      "Training progress, ranking position and duels",
+      "Team memberships and coach notes about you"
+    ],
+    "kept": "Team matches and research labels you entered stay with the team, without your name.",
+    "confirmLabel": "To confirm, type {{word}}",
+    "confirmWord": "DELETE",
+    "submit": "Delete my account forever",
+    "deleting": "Deleting…",
+    "done": "Account deleted",
+    "failed": "Could not delete the account. Try again or write to {{email}}.",
+    "signedOutTitle": "Sign in to delete your account",
+    "signedOutText": "Only the owner can delete an account. Sign in and open this page again — or account menu → “Delete account”.",
+    "signIn": "Sign in",
+    "emailOption": "Can't sign in? Write to {{email}} from the account's email or phone and we will delete it manually."
+  },
+  "native": {
+    "filmKick": "Film a kick",
+    "reminderTitle": "Time to retest",
+    "reminderBody": "A week has passed. Film the same kick and compare it with your last score.",
+    "offline": "No internet connection. Your data will load when you're back online.",
+    "shareTitle": "OPENsport player profile"
+  }
+}

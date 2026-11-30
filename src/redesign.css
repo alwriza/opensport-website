@@ -1125,3 +1125,17 @@ html { scroll-padding-top:calc(var(--navigation-height) + 20px); }
   .design-training-header h1 { font-size:30px; line-height:1.02; letter-spacing:-.025em; font-variation-settings:'wdth' 108; }
   .design-rank-heading { gap:8px; }
 }
+
+/* Safe areas. env(safe-area-inset-*) is 0 on the website and on Android (Capacitor pads the web view there);
+   in the iOS app (viewport-fit=cover, src/native/app.ts) it is the status bar / home indicator height. */
+.design-navigation { padding-top:env(safe-area-inset-top); background:var(--paper); }
+.design-navigation:has(.design-header-dark) { background:var(--ink); }
+@media (max-width:767px) {
+  .design-mobile-nav { height:calc(76px + env(safe-area-inset-bottom)); }
+  /* Keep the end of every page clear of the fixed bottom nav. */
+  body:has(.design-mobile-nav) { padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
+}
+
+/* App only (src/native/NativeChrome.tsx): shown while the device is offline. */
+.native-offline { position:fixed; top:env(safe-area-inset-top); inset-inline:0; z-index:60; display:flex; align-items:center; gap:10px; padding:10px var(--page-gutter); background:var(--ink); color:var(--paper); font-size:13px; line-height:1.4; }
+.native-offline svg { width:16px; height:16px; flex-shrink:0; }

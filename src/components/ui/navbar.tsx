@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ChartNoAxesColumn, ChevronDown, Dumbbell, Globe, Home, LogOut, Menu, MonitorPlay, Play, Swords, Upload, UserRound, Users } from "lucide-react";
+import { ChartNoAxesColumn, ChevronDown, Dumbbell, Globe, Home, LogOut, Menu, MonitorPlay, Play, Swords, Upload, UserRound, Users, UserX } from "lucide-react";
 import { Brand } from "@/components/redesign/primitives";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useMatchExampleSeen } from "@/lib/matchExample";
@@ -31,6 +31,7 @@ export default function Navbar() {
   const copy = useDesignCopy();
   const { i18n, t } = useTranslation("navbar");
   const { t: onboardingCopy } = useTranslation("onboarding");
+  const { t: accountCopy } = useTranslation("account");
   const { toast } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
@@ -163,7 +164,10 @@ export default function Navbar() {
               {demo ? <>
                 <DropdownMenuItem asChild><Link to={demoActionPath}>{demoActionLabel}</Link></DropdownMenuItem>
                 <DropdownMenuItem asChild><Link to="/"><LogOut aria-hidden="true" />{t("controls.exitDemo")}</Link></DropdownMenuItem>
-              </> : isSignedIn ? <DropdownMenuItem onSelect={() => { void signOut(); }}><LogOut aria-hidden="true" />{t("controls.signOut")}</DropdownMenuItem> : <>
+              </> : isSignedIn ? <>
+                <DropdownMenuItem onSelect={() => { void signOut(); }}><LogOut aria-hidden="true" />{t("controls.signOut")}</DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/delete-account"><UserX aria-hidden="true" />{accountCopy("delete.menu")}</Link></DropdownMenuItem>
+              </> : <>
                 <DropdownMenuItem asChild><Link to="/login">{t("controls.signIn")}</Link></DropdownMenuItem>
                 <DropdownMenuItem asChild><Link to="/register">{t("controls.register")}</Link></DropdownMenuItem>
               </>}

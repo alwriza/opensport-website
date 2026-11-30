@@ -27,6 +27,8 @@ import { useTranslation } from "react-i18next";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDemoContext, useDemoMutationGuard } from "@/demo";
 import { trackAnalysisComplete, trackVideoUpload } from "@/lib/analytics";
+import { SITE_URL } from "@/lib/site";
+import { isNativeApp, isShareCancelled, scheduleRetestReminder, shareLink } from "@/native/app";
 
 type UserRecord = Database["public"]["Tables"]["users"]["Row"];
 type VideoRecord = Pick<Database["public"]["Tables"]["videos"]["Row"], "id" | "filename" | "status" | "uploaded_at" | "duration">;
@@ -62,6 +64,7 @@ async function loadRecommendedTraining(scores: AnalysisScores) {
 export default function PlayerDashboard() {
   const copy = useDesignCopy();
   const { t } = useTranslation("dashboard");
+  const { t: accountCopy } = useTranslation("account");
   const { user, isLoaded } = useCurrentUser();
   const demo = useDemoContext();
   const { isDemo, guard: guardMutation } = useDemoMutationGuard();
@@ -407,6 +410,7 @@ export default function PlayerDashboard() {
           title: "Analysis Complete! 🎉",
           description: "Your kick has been analyzed successfully.",
         });
+        void scheduleRetestReminder(accountCopy("native.reminderTitle"), accountCopy("native.reminderBody"));
 
       } catch (mlError: unknown) {
         console.error('❌ ML processing failed via Edge Function:', mlError);
@@ -568,12 +572,11 @@ export default function PlayerDashboard() {
   };
 
   const shareProfile = async () => {
-    const url = new URL(isDemo ? "/demo" : `/player/${dbUser?.id}`, window.location.origin).href;
+    const url = `${SITE_URL}${isDemo ? "/demo" : `/player/${dbUser?.id}`}`;
     try {
-      if (navigator.share) await navigator.share({ title: "OPENsport player profile", url });
-      else { await navigator.clipboard.writeText(url); toast({ title: "Profile link copied" }); }
+      if (await shareLink(accountCopy("native.shareTitle"), url) === "copied") toast({ title: "Profile link copied" });
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) toast({ title: "Could not share profile", description: url, variant: "destructive" });
+      if (!isShareCancelled(error)) toast({ title: "Could not share profile", description: url, variant: "destructive" });
     }
   };
 
@@ -790,6 +793,12 @@ export default function PlayerDashboard() {
                       {selectedFile ? copy("Change video") : t("modals.upload.button")}
                     </label>
                   </Button>
+                  {isNativeApp && <>
+                    <input type="file" accept="video/*" capture="environment" onChange={handleFileSelect} className="hidden" id="video-capture-modal" disabled={uploading} />
+                    <Button asChild variant="outline" className="ml-2">
+                      <label htmlFor="video-capture-modal" className="cursor-pointer"><Video className="mr-2 h-4 w-4" aria-hidden="true" />{accountCopy("native.filmKick")}</label>
+                    </Button>
+                  </>}
                 </div>
                 {selectedFile && (
                   <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-300">

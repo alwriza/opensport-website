@@ -1,15 +1,17 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
-// The app is a native shell around the live site. It must load the host that serves the
-// site directly: opensport.app redirects to www, and Capacitor opens any other host in Chrome.
-// It loads https://www.opensport.app,
-// so every web deploy reaches app users with no store update.
+// The app ships the site's own build (`npm run build:app` → dist): it opens instantly,
+// shows the app's own screens without a network round trip, and talks to the same Supabase.
+// Links meant for other people (share, invites, password reset) use SITE_URL (src/lib/site.ts),
+// never the app's local origin.
 const config: CapacitorConfig = {
   appId: "app.opensport",
   appName: "OPENsport",
   webDir: "dist",
-  server: {
-    url: "https://www.opensport.app",
+  backgroundColor: "#F3F1EC",
+  plugins: {
+    SplashScreen: { launchShowDuration: 800, backgroundColor: "#000000" },
+    LocalNotifications: { smallIcon: "ic_stat_opensport", iconColor: "#0E5C3A" },
   },
 };
 
