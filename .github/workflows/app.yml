@@ -74,7 +74,7 @@ jobs:
             adb exec-out screencap -p > android-launch.png
             adb logcat -d -s Capacitor:* Capacitor/Console:* chromium:* > android-logcat.txt || true
             tail -40 android-logcat.txt
-            convert android-launch.png -resize 360x android-small.png && echo "SCREENSHOT_BEGIN $(base64 -w0 android-small.png) SCREENSHOT_END"
+            echo "SCREENSHOT_BEGIN $(base64 -w0 android-launch.png) SCREENSHOT_END"
       - uses: actions/upload-artifact@v4
         with: { name: android-screenshot, path: "android-*" }
 
