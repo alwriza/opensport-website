@@ -21,4 +21,5 @@ opencv-python-headless
 supabase
 gdown
 yt-dlp
+yt-dlp-ejs
 py-spy
