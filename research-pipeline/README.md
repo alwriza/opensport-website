@@ -41,7 +41,16 @@ export WEIGHTS_DIR=$HOME/weights
 export DEVICE=cpu                           # or cuda on the GPU machine
 ```
 
-## Run
+## Automatic runs
+
+`gcp/setup_autorun.sh` (once, in Cloud Shell) makes Cloud Scheduler start the machine every
+2 hours; its startup script runs `autorun.sh` (latest code from `main`, then `run.sh` until
+no match is `new` or `downloaded`) and powers the machine off. Log: `~/run.log` on the machine.
+To work on the machine by hand, remove the startup script first
+(`gcloud compute instances remove-metadata research-cpu --zone us-central1-a --keys startup-script`),
+or it will power off after its run.
+
+## Run by hand
 
 ```bash
 nohup ~/opensport-website/research-pipeline/run.sh > ~/run.log 2>&1 &

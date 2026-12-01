@@ -29,3 +29,5 @@ training.txt
 *.njsproj
 *.sln
 *.sw?
+
+__pycache__/
