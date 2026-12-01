@@ -78,7 +78,11 @@ function Home({ matches, onAddMatches }: { matches: MatchWithSegment[]; onAddMat
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat title="Матчи" value={`${matches.length} из ${TARGET_MATCHES}`} />
         <Stat title="Эталон" value={`${goldDone} из ${gold.length}`} hint="по одному на каждый тип камеры" />
-        <Stat title="Проверка" value={`${reviewDone} из ${review.length}`} hint={reviewWaiting ? `${reviewWaiting} ждут модель` : undefined} />
+        <Stat
+          title="Проверка"
+          value={`${reviewDone} из ${review.length}`}
+          hint={reviewWaiting ? `${reviewWaiting} ждут модель · она запускается сама каждые 2 часа, ~1,5 часа на матч` : undefined}
+        />
       </div>
 
       <div className="rounded-lg border p-4">
@@ -102,7 +106,7 @@ function Home({ matches, onAddMatches }: { matches: MatchWithSegment[]; onAddMat
           </div>
         )}
         {matches.length >= TARGET_MATCHES && !nextGold && !nextReview && (
-          <p>Всё, что можно, сделано. Остальные отрезки ждут прогона модели — они появятся здесь, когда придут её результаты.</p>
+          <p>Всё, что можно, сделано. Остальные отрезки ждут модель: она запускается сама каждые 2 часа и тратит около 1,5 часа на матч. Кнопка «Проверить» появится здесь, когда придут её результаты.</p>
         )}
       </div>
     </div>
@@ -121,7 +125,7 @@ function Stat({ title, value, hint }: { title: string; value: string; hint?: str
 
 const SEGMENT_STATUS_TEXT: Record<ResearchSegment["mode"], Record<ResearchSegment["status"], string>> = {
   gold: { waiting: "—", ready: "Можно размечать", in_progress: "В работе", done: "Готово" },
-  review: { waiting: "Ждёт модель", ready: "Можно проверять", in_progress: "В работе", done: "Готово" },
+  review: { waiting: "Ждёт модель (запуск каждые 2 ч)", ready: "Можно проверять", in_progress: "В работе", done: "Готово" },
 };
 
 function MatchesTable({ matches }: { matches: MatchWithSegment[] }) {
