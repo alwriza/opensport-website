@@ -22,10 +22,15 @@ def raw_uri(match_id: str) -> str:
 
 def download_one(job: db.Job, workdir: str) -> None:
     local = os.path.join(workdir, f"{job.match_id}.mp4")
-    subprocess.run(
+    result = subprocess.run(
         ["yt-dlp", "--no-playlist", "-f", YTDLP_FORMAT, "-o", local, job.url],
-        check=True,
+        stderr=subprocess.PIPE,
+        text=True,
     )
+    print(result.stderr, end="")
+    if result.returncode != 0:
+        errors = [line for line in result.stderr.splitlines() if line.startswith("ERROR")]
+        raise RuntimeError(errors[-1] if errors else f"yt-dlp exit {result.returncode}")
     if not os.path.isfile(local):
         raise RuntimeError(f"yt-dlp finished but {local} is missing")
     subprocess.run(["gcloud", "storage", "cp", local, raw_uri(job.match_id)], check=True)

@@ -7,6 +7,9 @@ set -uo pipefail
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 echo "=== boot $(date -u '+%F %T')"
 git -C "$DIR/.." pull -q --ff-only || { echo "git pull failed, nothing run"; exit 1; }
+# YouTube changes its player every few weeks and an old yt-dlp then sees no formats.
+"$HOME/research-venv/bin/pip" install -q -U yt-dlp yt-dlp-ejs || { echo "yt-dlp update failed, nothing run"; exit 1; }
+echo "yt-dlp $("$HOME/research-venv/bin/yt-dlp" --version)"
 for pass in $(seq 1 30); do
   PENDING=$(set -e; . "$HOME/research.env"; "$HOME/research-venv/bin/python" "$DIR/pending.py")
   echo "pass $pass: $PENDING match(es) waiting"
