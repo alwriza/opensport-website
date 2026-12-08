@@ -1,11 +1,11 @@
 {
     "title": "OPENsport Privacy Policy",
-    "lastUpdated": "Last updated: January 12, 2026",
+    "lastUpdated": "Last updated: December 8, 2026",
     "back": "Back",
     "sections": {
         "1": {
             "title": "1. Introduction",
-            "p1": "This Privacy Policy describes how OPENsport collects, uses, stores and protects personal data when you use our web platform (\"Service\"). It is issued by Said and Aituar (\"we\"/\"us\"), the founders and owners of OPENsport. We operate in Kazakhstan and intend to register the business as an individual entrepreneur (ИП). This policy applies to all users, including players and coaches. It also applies to scouts, administrators and other roles when those features are released.",
+            "p1": "This Privacy Policy describes how OPENsport collects, uses, stores and protects personal data when you use our website opensport.app and the OPENsport mobile apps for Android and iOS (together, the \"Service\"). It is issued by Said and Aituar (\"we\"/\"us\"), the founders and owners of OPENsport. We operate in Kazakhstan and intend to register the business as an individual entrepreneur (ИП). This policy applies to all users, including players and coaches. It also applies to scouts, administrators and other roles when those features are released.",
             "p2": "By accessing the Service you accept the practices described in this policy. If you do not agree, do not use the Service."
         },
         "2": {
@@ -22,10 +22,11 @@
             "title": "3. What Data We Collect",
             "p1": "We collect and process the following categories of personal data:",
             "list": {
-                "account": "Account data: Email address (required), password (required), name and surname (optional). Phone number and physical address are not collected.",
+                "account": "Account data: email address and password (required); phone number and nickname (optional — if you provide them or sign in with a phone number). Physical address is not collected.",
+                "profile": "Profile data (optional, if you choose to add it): name, age, position, club, height, weight, city, country and profile photo.",
                 "content": "Profile and video content: Videos uploaded by players, any accompanying descriptions, and automatically generated metrics such as shooting quality. We do not require biometric indicators; we infer performance metrics from video.",
                 "usage": "Usage data: Information about how you interact with the Service, including log files, device identifiers and general location derived from IP address. We do not collect precise geolocation.",
-                "analytics": "Analytics data: Aggregated statistics about platform usage, collected via third‑party analytics tools."
+                "analytics": "Analytics data: statistics about how the Service is used, collected with Google Tag Manager and Google Analytics. We do not use advertising trackers."
             },
             "p2": "We do not allow users to download others' videos. Coaches can view player profiles and videos; other players and the public cannot."
         },
@@ -51,7 +52,7 @@
             "title": "6. Data Sharing",
             "p1": "We share data only in these circumstances:",
             "list": {
-                "providers": "With service providers -- for hosting, cloud storage (servers currently in Amsterdam), analytics and future payment processing. Providers are contractually required to protect personal data.",
+                "providers": "With service providers -- Supabase (database and video storage), Google Cloud (video analysis), Vercel (website hosting) and Google Analytics (usage statistics). Servers holding data and running video analysis are currently in Frankfurt, Germany. Providers are contractually required to protect personal data.",
                 "coaches": "With coaches -- coaches can view player profiles, videos and AI analyses. In future versions scouts and administrators may have similar access.",
                 "legal": "Legal obligations -- if required by Kazakh law or a court order.",
                 "merger": "Merger or acquisition -- if OPENsport is acquired or merged, we will notify users before transferring data."
@@ -60,14 +61,14 @@
         },
         "7": {
             "title": "7. Data Storage and Transfers",
-            "p1": "We store personal data on secure servers hosted in Amsterdam and managed by a cloud provider. Data may be transferred to and processed in countries outside Kazakhstan. We implement encryption in transit and at rest. Passwords are hashed using industry‑standard algorithms. Two‑factor authentication is supported. Despite these measures, no system is completely secure; users are responsible for keeping their account credentials confidential."
+            "p1": "We store personal data on secure servers hosted in Frankfurt, Germany and managed by a cloud provider. Data may be transferred to and processed in countries outside Kazakhstan. We implement encryption in transit and at rest. Passwords are hashed using industry‑standard algorithms. Despite these measures, no system is completely secure; users are responsible for keeping their account credentials confidential."
         },
         "8": {
             "title": "8. Data Retention and Deletion",
             "p1": "We retain personal data only as long as necessary:",
             "list": {
                 "active": "Active accounts: we keep data for as long as you maintain an account.",
-                "deletion": "Account deletion: when you delete your account, we delete your personal data and videos from active systems within 30 days and from backups within 90 days.",
+                "deletion": "Account deletion: you can delete your account yourself — “Delete account” in the account menu on the website and in the app, or the page opensport.app/delete-account. Your profile, sign-in details, uploaded videos and their analyses, training progress, ranking position, duels, team memberships and coach notes about you are deleted immediately and permanently. Team matches and research labels you entered stay with the team without your name. Data is removed from backups within 90 days. If you cannot sign in, write to contact@opensport.app from the account's email or phone and we will delete it manually.",
                 "inactive": "Inactive accounts: if an account is inactive for a prolonged period, we may notify you and then delete it."
             },
             "p2": "We may retain certain information if required by law."
@@ -78,7 +79,7 @@
             "list": {
                 "access": "Access: you may request a copy of the personal data we hold about you.",
                 "rectification": "Rectification: you may update or correct inaccurate data.",
-                "deletion": "Deletion: you may request deletion of your data.",
+                "deletion": "Deletion: you can delete your account and data yourself (section 8) or request deletion by email.",
                 "withdrawal": "Withdrawal of consent: you may withdraw consent for optional processing (such as AI model training) without deleting your account."
             },
             "p2": "You can exercise these rights by emailing contact@opensport.app. We will respond within three business days. We may ask you to verify your identity before responding to your request."
@@ -99,6 +100,16 @@
         "12": {
             "title": "12. Governing Law and Jurisdiction",
             "p1": "This policy and any dispute arising from it are governed by the laws of the Republic of Kazakhstan. Any disputes shall be resolved by the courts of Kazakhstan."
+        },
+        "13": {
+            "title": "13. Mobile App",
+            "p1": "The OPENsport apps for Android and iOS give access to the same Service as the website, with the same accounts and data. The app shows no ads and does not use the device advertising identifier. Permissions are requested only at the moment an action needs them, and you can revoke them in your phone settings:",
+            "list": {
+                "camera": "Camera — only when you tap “Film a kick”. The system camera app records the video; only the video you choose to upload reaches OPENsport.",
+                "photos": "Photos and videos — only so you can pick a video to upload. The app does not read other files.",
+                "notifications": "Notifications — only for a reminder to retest a week after an analysis. The reminder is created and kept on your phone; nothing is sent to our servers."
+            },
+            "p2": "When you download the app from the App Store or Google Play, Apple and Google process download data under their own privacy policies."
         }
     }
 }
