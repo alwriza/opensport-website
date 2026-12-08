@@ -298,7 +298,13 @@ function Reviewer({
           <span className={unsaved > 0 ? "text-amber-600" : "text-muted-foreground"}>
             {unsaved > 0 ? `Сохраняется: ${unsaved}` : "Всё сохранено"}
           </span>
-          <Button onClick={finish} disabled={saveError !== null}>Готово</Button>
+          <Button
+            onClick={finish}
+            disabled={saveError !== null || answered < predictions.length}
+            title={answered < predictions.length ? `Осталось проверить: ${predictions.length - answered}` : undefined}
+          >
+            Готово
+          </Button>
         </div>
       </div>
 

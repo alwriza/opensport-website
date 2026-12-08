@@ -268,7 +268,13 @@ function GoldLabeler({ segment, match, initialLabels }: { segment: ResearchSegme
           <span className={unsaved > 0 ? "text-amber-600" : "text-muted-foreground"}>
             {unsaved > 0 ? `Сохраняется: ${unsaved}` : "Всё сохранено"}
           </span>
-          <Button onClick={finish} disabled={saveError !== null}>Готово</Button>
+          <Button
+            onClick={finish}
+            disabled={saveError !== null || labels.length === 0}
+            title={labels.length === 0 ? "Сначала отметьте события отрезка" : undefined}
+          >
+            Готово
+          </Button>
         </div>
       </div>
 
