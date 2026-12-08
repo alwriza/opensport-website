@@ -10,7 +10,7 @@ export default function PrivacyPolicy() {
 
     // Sections configuration to map through
     const sections = [
-        "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"
+        "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13"
     ];
 
     return (
@@ -47,7 +47,7 @@ export default function PrivacyPolicy() {
                                     typeof t(`sections.${sectionKey}.list`, { returnObjects: true }) === 'object' && (
                                         <ul>
                                             {Object.entries(t(`sections.${sectionKey}.list`, { returnObjects: true }) as Record<string, string>).map(([key, value]) => (
-                                                <li key={key}><strong>{key}:</strong> {value}</li>
+                                                <li key={key}>{value}</li>
                                             ))}
                                         </ul>
                                     )}
