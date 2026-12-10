@@ -53,6 +53,11 @@ class TeamAssigner:
 
     def cluster_at(self, frame_index: int) -> int | None:
         """Cluster of the player nearest the ball, or None when no ball is found nearby."""
+        found = self.player_at(frame_index)
+        return None if found is None else found[1]
+
+    def player_at(self, frame_index: int) -> tuple[np.ndarray, int] | None:
+        """Crop and cluster of the player nearest the ball, or None when no ball is found nearby."""
         for offset in _search_order(BALL_SEARCH_FRAMES):
             index = frame_index + offset
             if not 0 <= index < self._frame_count:
@@ -67,8 +72,15 @@ class TeamAssigner:
                 return None
             feet = players.get_anchors_coordinates(sv.Position.BOTTOM_CENTER)
             nearest = int(np.argmin(np.linalg.norm(feet - ball_xy, axis=1)))
-            return int(self._classifier.predict([sv.crop_image(frame, players.xyxy[nearest])])[0])
+            crop = sv.crop_image(frame, players.xyxy[nearest])
+            return crop, int(self._classifier.predict([crop])[0])
         return None
+
+    def players_at(self, frame_index: int) -> list[tuple[np.ndarray, int]]:
+        """Crop and cluster of every player in a frame."""
+        frame = self._read(frame_index)
+        crops = [sv.crop_image(frame, xyxy) for xyxy in self._detect_players(frame).xyxy]
+        return list(zip(crops, (int(c) for c in self._classifier.predict(crops)))) if crops else []
 
     def _detect_players(self, frame: np.ndarray) -> sv.Detections:
         detections = sv.Detections.from_ultralytics(self._players(frame, imgsz=PLAYER_IMGSZ, verbose=False)[0])
