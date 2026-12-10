@@ -129,7 +129,7 @@ export function useAddMatch() {
   });
 }
 
-/** One gold segment with its match and labels, loaded once when the labeling page opens. */
+/** One gold segment with its match and labels, loaded when the labeling page opens. */
 export function useGoldSession(segmentId: string) {
   return useQuery({
     queryKey: [KEY, "gold", segmentId],
@@ -142,7 +142,10 @@ export function useGoldSession(segmentId: string) {
       if (segment.mode !== "gold") throw new Error("Этот отрезок не для эталона");
       return { segment: segment as ResearchSegment, match, labels: labels.data as GoldLabel[] };
     },
+    // Loaded once per visit: no refetch while the page is open (it keeps its own state), and
+    // dropped on leaving, so the next visit loads what was saved instead of the first copy.
     staleTime: Infinity,
+    gcTime: 0,
     refetchOnWindowFocus: false,
   });
 }
@@ -215,7 +218,10 @@ export function useReviewSession(segmentId: string) {
       const reviews = rows.flatMap((r) => (r.research_reviews ? [r.research_reviews] : []));
       return { segment: segment as ResearchSegment, match, predictions, reviews };
     },
+    // Loaded once per visit: no refetch while the page is open (it keeps its own state), and
+    // dropped on leaving, so the next visit loads what was saved instead of the first copy.
     staleTime: Infinity,
+    gcTime: 0,
     refetchOnWindowFocus: false,
   });
 }
