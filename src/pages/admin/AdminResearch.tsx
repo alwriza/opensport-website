@@ -77,7 +77,7 @@ function Home({ matches, onAddMatches }: { matches: MatchWithSegment[]; onAddMat
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-3">
         <Stat title="Матчи" value={`${matches.length} из ${TARGET_MATCHES}`} />
-        <Stat title="Эталон" value={`${goldDone} из ${gold.length}`} hint="по одному на каждый тип камеры" />
+        <Stat title="Эталон" value={`${goldDone} из ${gold.length}`} hint="разметка с нуля, без подсказок модели" />
         <Stat
           title="Проверка"
           value={`${reviewDone} из ${review.length}`}
