@@ -74,10 +74,11 @@ export const CAMERA_TYPE_LABEL = { static: "статичная", operator: "оп
 export type CameraType = keyof typeof CAMERA_TYPE_LABEL;
 
 export function fmtTime(seconds: number): string {
-  const s = Math.max(0, seconds);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = (s % 60).toFixed(1).padStart(4, "0");
+  // Round to tenths first, so 359.97 s is 06:00.0 and not 05:60.0.
+  const tenths = Math.round(Math.max(0, seconds) * 10);
+  const h = Math.floor(tenths / 36000);
+  const m = Math.floor((tenths % 36000) / 600);
+  const sec = ((tenths % 600) / 10).toFixed(1).padStart(4, "0");
   return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${String(m).padStart(2, "0")}:${sec}`;
 }
 
