@@ -11,6 +11,8 @@ export type YTPlayer = {
   getDuration(): number;
   getPlayerState(): number;
   setPlaybackRate(rate: number): void;
+  mute(): void;
+  unMute(): void;
   destroy(): void;
 };
 
@@ -35,7 +37,7 @@ type YTNamespace = {
       events: {
         onReady: (e: { target: YTPlayer }) => void;
         onError: (e: { data: number }) => void;
-        onStateChange?: (e: { data: number }) => void;
+        onStateChange: (e: { target: YTPlayer; data: number }) => void;
       };
     },
   ) => YTPlayer;

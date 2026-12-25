@@ -1,6 +1,9 @@
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
-import { loadYouTubeApi, type YTPlayer } from "@/lib/research/youtube";
+import { loadYouTubeApi, YT_STATE, type YTPlayer } from "@/lib/research/youtube";
+
+/** How long the muted first play may take before the page reports the video as not starting. */
+const FIRST_FRAME_TIMEOUT_MS = 15000;
 
 type Props = {
   videoId: string;
@@ -16,6 +19,10 @@ type Props = {
 /**
  * YouTube embed. Nothing is drawn over the video (YouTube's embed rules);
  * hints and lists go next to it.
+ *
+ * A video that has never played shows a black frame, even after seekTo. So the
+ * player first plays muted from startS until YouTube reports PLAYING, pauses,
+ * unmutes, and only then hands itself to the page via onReady.
  */
 export function YouTubePlayer({ videoId, startS, controls, onReady, onError, onLoadFailed, className }: Props) {
   const host = useRef<HTMLDivElement>(null);
@@ -25,6 +32,8 @@ export function YouTubePlayer({ videoId, startS, controls, onReady, onError, onL
   useEffect(() => {
     let player: YTPlayer | null = null;
     let cancelled = false;
+    let shown = false;
+    let timeout: number | undefined;
     loadYouTubeApi().then(
       (YT) => {
         if (cancelled || !host.current) return;
@@ -42,7 +51,22 @@ export function YouTubePlayer({ videoId, startS, controls, onReady, onError, onL
             start: Math.floor(startS),
           },
           events: {
-            onReady: (e) => callbacks.current.onReady(e.target),
+            onReady: (e) => {
+              e.target.mute();
+              e.target.seekTo(startS, true);
+              e.target.playVideo();
+              timeout = window.setTimeout(() => {
+                if (!shown) callbacks.current.onLoadFailed("Видео не запускается. Обновите страницу.");
+              }, FIRST_FRAME_TIMEOUT_MS);
+            },
+            onStateChange: (e) => {
+              if (shown || e.data !== YT_STATE.PLAYING) return;
+              shown = true;
+              window.clearTimeout(timeout);
+              e.target.pauseVideo();
+              e.target.unMute();
+              callbacks.current.onReady(e.target);
+            },
             onError: (e) => callbacks.current.onError(e.data),
           },
         });
@@ -51,6 +75,7 @@ export function YouTubePlayer({ videoId, startS, controls, onReady, onError, onL
     );
     return () => {
       cancelled = true;
+      window.clearTimeout(timeout);
       player?.destroy();
     };
     // startS only matters for the first load of a video.
