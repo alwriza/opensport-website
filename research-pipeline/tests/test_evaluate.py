@@ -1,6 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
-from evaluate import Label, Pred, match, prf, best_team_mapping
+from evaluate import best_team_mapping
+from metrics import Label, Pred, match, prf
 
 
 def test_match_within_tolerance_by_confidence():
