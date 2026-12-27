@@ -40,7 +40,7 @@ THRESHOLDS = [0.2, 0.3, 0.4, 0.5]
 def extract_frames(clip: str, out_dir: str) -> int:
     os.makedirs(out_dir)
     subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-i", clip, "-q:v", "2", "-start_number", "0",
+        ["ffmpeg", "-loglevel", "error", "-i", clip, "-q:v", "3", "-start_number", "0",
          os.path.join(out_dir, "frame%d.jpg")],
         check=True,
     )
