@@ -126,7 +126,7 @@ def main() -> None:
         .execute()
         .data
     )
-    assigner = TeamAssigner(env("WEIGHTS_DIR"), env("DEVICE"))
+    assigner = TeamAssigner(env("DEVICE"))
     out_dir = tempfile.mkdtemp()
     for seg in segments:
         match = (

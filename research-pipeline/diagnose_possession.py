@@ -61,7 +61,7 @@ def main(match_id: str) -> None:
     start_s, end_s = float(seg["start_s"]), float(seg["end_s"])
     clip_start = max(0.0, start_s - CLIP_PAD_S)
 
-    assigner = TeamAssigner(env("WEIGHTS_DIR"), env("DEVICE"))
+    assigner = TeamAssigner(env("DEVICE"))
     with tempfile.TemporaryDirectory() as workdir:
         raw, clip = os.path.join(workdir, "raw.mp4"), os.path.join(workdir, "clip.mp4")
         subprocess.run(["gcloud", "storage", "cp", raw_uri(match_id), raw], check=True)

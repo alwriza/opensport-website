@@ -52,6 +52,7 @@ PLAYER_IMGSZ = 1280
 # Players: COCO person detector (Apache-2.0) + playing-surface filter, see players.py.
 PLAYER_DETR_MODEL = "PekingU/rtdetr_r50vd"
 PLAYER_DETR_SCORE = 0.5
+BALL_DETR_SCORE = 0.3
 SURFACE_HUE_TOL = 12
 SURFACE_MIN_SAT = 40
 SURFACE_MIN_VAL = 40

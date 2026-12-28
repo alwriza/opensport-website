@@ -6,35 +6,26 @@ anonymous: the review page maps them to team A/B with one click per segment.
 
 from __future__ import annotations
 
-import os
-
 import cv2
 import numpy as np
 import supervision as sv
-from ultralytics import YOLO
 
 from sports.common.team import TeamClassifier
 
 from config import (
-    BALL_IMGSZ,
     BALL_NMS_THRESHOLD,
     BALL_SEARCH_FRAMES,
     BALL_SLICE_WH,
     TEAM_FIT_STRIDE_FRAMES,
 )
-from players import PlayerDetector
+from players import CocoDetector
 
 
 class TeamAssigner:
-    def __init__(self, weights_dir: str, device: str):
-        self._players = PlayerDetector(device)
-        ball_model = YOLO(os.path.join(weights_dir, "football-ball-detection.pt")).to(device=device)
-
-        def ball_slice(image_slice: np.ndarray) -> sv.Detections:
-            return sv.Detections.from_ultralytics(ball_model(image_slice, imgsz=BALL_IMGSZ, verbose=False)[0])
-
+    def __init__(self, device: str):
+        self._detector = CocoDetector(device)
         self._slicer = sv.InferenceSlicer(
-            callback=ball_slice, overlap_filter=sv.OverlapFilter.NONE, slice_wh=BALL_SLICE_WH
+            callback=self._detector.ball, overlap_filter=sv.OverlapFilter.NONE, slice_wh=BALL_SLICE_WH
         )
         self._classifier = TeamClassifier(device=device)
         self._video: cv2.VideoCapture | None = None
@@ -82,7 +73,7 @@ class TeamAssigner:
         return list(zip(crops, (int(c) for c in self._classifier.predict(crops)))) if crops else []
 
     def _detect_players(self, frame: np.ndarray) -> sv.Detections:
-        return self._players(frame)
+        return self._detector.players(frame)
 
     def _read(self, index: int) -> np.ndarray:
         if self._video is None:

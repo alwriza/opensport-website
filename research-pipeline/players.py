@@ -1,10 +1,10 @@
-"""People standing on the playing surface: the players (and referees) in a frame.
+"""Players and ball from one COCO detector (RT-DETR, Apache-2.0), plus a playing-surface filter.
 
-A COCO person detector (RT-DETR, Apache-2.0) and a colour test for the playing surface.
-football-player-detection.pt, trained on broadcast grass, finds 0-5 players in 30 frames of
-any Brands League match (blue artificial turf, side cameras) and ~14 per frame on grass; this
-finds ~9-10 per frame on the league's matches and ~13 on grass
-(diagnose_person_detector.py, diagnose_pitch_filter.py).
+football-player-detection.pt and football-ball-detection.pt, trained on broadcast grass, find
+0-5 players in 30 frames and the ball in 0-5 of 30 frames of a Brands League match (blue turf,
+side cameras); on grass ~14 players per frame and the ball in 10 of 30. RT-DETR + the surface
+filter: ~9-10 players per frame and the ball in 21-22 of 30 on the league, ~13 and 19 of 30 on
+grass (diagnose_person_detector.py, diagnose_pitch_filter.py, diagnose_ball_rate.py).
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ import torch
 from transformers import AutoImageProcessor, RTDetrForObjectDetection
 
 from config import (
+    BALL_DETR_SCORE,
     PLAYER_DETR_MODEL,
     PLAYER_DETR_SCORE,
     SURFACE_CLOSE_PX,
@@ -55,25 +56,34 @@ def on_surface(boxes: np.ndarray, hull: np.ndarray) -> np.ndarray:
     )
 
 
-class PlayerDetector:
+class CocoDetector:
+    """RT-DETR on COCO: people on the playing surface, and the ball on image tiles."""
+
     def __init__(self, device: str):
         self._device = device
         self._processor = AutoImageProcessor.from_pretrained(PLAYER_DETR_MODEL)
         self._model = RTDetrForObjectDetection.from_pretrained(PLAYER_DETR_MODEL).to(device).eval()
-        self._person = next(i for i, name in self._model.config.id2label.items() if name == "person")
+        names = self._model.config.id2label
+        self._person = next(i for i, n in names.items() if n == "person")
+        self._ball = next(i for i, n in names.items() if n == "sports ball")
 
-    def __call__(self, frame: np.ndarray) -> sv.Detections:
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+    def _detect(self, image: np.ndarray, label: int, score: float) -> sv.Detections:
+        rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
         inputs = self._processor(images=rgb, return_tensors="pt").to(self._device)
         with torch.no_grad():
             out = self._model(**inputs)
-        res = self._processor.post_process_object_detection(
-            out, target_sizes=[rgb.shape[:2]], threshold=PLAYER_DETR_SCORE
-        )[0]
-        keep = res["labels"] == self._person
-        boxes = res["boxes"][keep].cpu().numpy()
-        scores = res["scores"][keep].cpu().numpy()
-        if len(boxes):
-            inside = on_surface(boxes, surface_hull(frame))
-            boxes, scores = boxes[inside], scores[inside]
-        return sv.Detections(xyxy=boxes.reshape(-1, 4), confidence=scores, class_id=np.zeros(len(boxes), dtype=int))
+        res = self._processor.post_process_object_detection(out, target_sizes=[rgb.shape[:2]], threshold=score)[0]
+        keep = res["labels"] == label
+        boxes = res["boxes"][keep].cpu().numpy().reshape(-1, 4)
+        return sv.Detections(xyxy=boxes, confidence=res["scores"][keep].cpu().numpy(),
+                             class_id=np.zeros(len(boxes), dtype=int))
+
+    def players(self, frame: np.ndarray) -> sv.Detections:
+        people = self._detect(frame, self._person, PLAYER_DETR_SCORE)
+        if len(people) == 0:
+            return people
+        return people[on_surface(people.xyxy, surface_hull(frame))]
+
+    def ball(self, image_slice: np.ndarray) -> sv.Detections:
+        """Callback for sv.InferenceSlicer: the ball is too small for the whole frame at 640 px."""
+        return self._detect(image_slice, self._ball, BALL_DETR_SCORE)
