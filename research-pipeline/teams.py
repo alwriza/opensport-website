@@ -1,6 +1,6 @@
 """Which team (model cluster 0/1) played the ball at a given frame.
 
-The cluster of the outfield player whose feet are nearest the ball. Clusters are
+The cluster of the player (players.py: people on the playing surface) whose feet are nearest the ball. Clusters are
 anonymous: the review page maps them to team A/B with one click per segment.
 """
 
@@ -20,15 +20,14 @@ from config import (
     BALL_NMS_THRESHOLD,
     BALL_SEARCH_FRAMES,
     BALL_SLICE_WH,
-    PLAYER_CLASS_ID,
-    PLAYER_IMGSZ,
     TEAM_FIT_STRIDE_FRAMES,
 )
+from players import PlayerDetector
 
 
 class TeamAssigner:
     def __init__(self, weights_dir: str, device: str):
-        self._players = YOLO(os.path.join(weights_dir, "football-player-detection.pt")).to(device=device)
+        self._players = PlayerDetector(device)
         ball_model = YOLO(os.path.join(weights_dir, "football-ball-detection.pt")).to(device=device)
 
         def ball_slice(image_slice: np.ndarray) -> sv.Detections:
@@ -83,8 +82,7 @@ class TeamAssigner:
         return list(zip(crops, (int(c) for c in self._classifier.predict(crops)))) if crops else []
 
     def _detect_players(self, frame: np.ndarray) -> sv.Detections:
-        detections = sv.Detections.from_ultralytics(self._players(frame, imgsz=PLAYER_IMGSZ, verbose=False)[0])
-        return detections[detections.class_id == PLAYER_CLASS_ID]
+        return self._players(frame)
 
     def _read(self, index: int) -> np.ndarray:
         if self._video is None:

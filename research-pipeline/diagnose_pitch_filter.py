@@ -28,36 +28,10 @@ from ultralytics import YOLO
 import db
 from config import CLIP_PAD_S, PLAYER_IMGSZ, env
 from download import raw_uri
+from players import on_surface as on_pitch, surface_hull
 from process import cut_clip
 
 FRAMES = 15
-HUE_TOL = 12
-MIN_SAT = 40
-MIN_VAL = 40
-CLOSE_PX = 31
-
-
-def surface_hull(frame: np.ndarray) -> np.ndarray:
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
-    h, w = hsv.shape[:2]
-    sample = hsv[int(h * 0.70):int(h * 0.95), int(w * 0.30):int(w * 0.70)].reshape(-1, 3)
-    hue = int(np.median(sample[:, 0]))
-    diff = np.abs(hsv[:, :, 0].astype(int) - hue)
-    diff = np.minimum(diff, 180 - diff)
-    mask = ((diff <= HUE_TOL) & (hsv[:, :, 1] >= MIN_SAT) & (hsv[:, :, 2] >= MIN_VAL)).astype(np.uint8)
-    # Pitch lines and players cut the surface into pieces; close the gaps before taking the largest piece.
-    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (CLOSE_PX, CLOSE_PX)))
-    n, labels, stats, _ = cv2.connectedComponentsWithStats(mask)
-    if n < 2:
-        raise RuntimeError("no playing surface colour found")
-    biggest = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
-    points = np.column_stack(np.nonzero(labels == biggest))[:, ::-1]
-    return cv2.convexHull(points.astype(np.int32))
-
-
-def on_pitch(boxes: np.ndarray, hull: np.ndarray) -> np.ndarray:
-    feet = [((x1 + x2) / 2, y2) for x1, _, x2, y2 in boxes]
-    return np.array([cv2.pointPolygonTest(hull, (float(x), float(y)), False) >= 0 for x, y in feet], dtype=bool)
 
 
 def main() -> None:
