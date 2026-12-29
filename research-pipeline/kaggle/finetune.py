@@ -33,6 +33,7 @@ from config import CLASS_MAP, TDEED_FPS, TDEED_FRAME_WH, TDEED_MODEL, TDEED_THRE
 from metrics import CLASSES, Label, Pred, match, prf  # noqa: E402
 
 FINETUNED_MODEL = "SoccerNetBall_opensport"
+ACC_GRAD_ITER = 2  # batch_size must divide by it
 TOLERANCES_S = [0.48, 1.0]
 THRESHOLDS = [0.2, 0.3, 0.4, 0.5]
 
@@ -125,7 +126,8 @@ def train(data: str, tdeed: str, work: str, split: dict, lr: float, epochs: int,
         random.seed(seed)
         np.random.seed(seed)
 
-    loader = dict(batch_size=args.batch_size, pin_memory=True, num_workers=args.num_workers, prefetch_factor=2,
+    # A T4 (15 GB) runs out of memory at the config's batch of 4 clips; accumulate gradients instead, as train_tdeed.py does.
+    loader = dict(batch_size=args.batch_size // ACC_GRAD_ITER, pin_memory=True, num_workers=args.num_workers, prefetch_factor=2,
                   persistent_workers=True, worker_init_fn=seed_worker)
     train_loader = DataLoader(train_data, shuffle=False, **loader)
     val_loader = DataLoader(val_data, shuffle=False, **loader)
@@ -137,7 +139,7 @@ def train(data: str, tdeed: str, work: str, split: dict, lr: float, epochs: int,
     model.load(torch.load(base_ckpt, map_location=os.environ["DEVICE"]))
 
     optimizer, scaler = model.get_optimizer({"lr": args.learning_rate})
-    steps = len(train_loader)
+    steps = len(train_loader) // ACC_GRAD_ITER
     scheduler = ChainedScheduler([
         LinearLR(optimizer, start_factor=0.01, end_factor=1.0, total_iters=args.warm_up_epochs * steps),
         CosineAnnealingLR(optimizer, steps * (args.num_epochs - args.warm_up_epochs)),
@@ -153,7 +155,7 @@ def train(data: str, tdeed: str, work: str, split: dict, lr: float, epochs: int,
     torch.save(model.state_dict(), ckpt)
     history = [{"epoch": -1, "val": before}]
     for epoch in range(args.num_epochs):
-        train_loss = model.epoch(train_loader, optimizer, scaler, lr_scheduler=scheduler)
+        train_loss = model.epoch(train_loader, optimizer, scaler, lr_scheduler=scheduler, acc_grad_iter=ACC_GRAD_ITER)
         val_loss = model.epoch(val_loader)
         better = val_loss < best
         if better:
@@ -241,7 +243,7 @@ def main() -> None:
     parser.add_argument("--tdeed", required=True, help="T-DEED checkout, patched, with the original checkpoint")
     parser.add_argument("--work", required=True, help="scratch dir for frames and outputs")
     parser.add_argument("--lr", type=float, default=2e-4)
-    parser.add_argument("--epochs", type=int, default=20)
+    parser.add_argument("--epochs", type=int, default=10)  # ~20 min each on a T4
     parser.add_argument("--epoch-frames", type=int, default=200000, help="frames sampled per epoch")
     a = parser.parse_args()
     if a.epochs < 2:
