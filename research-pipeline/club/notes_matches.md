@@ -29,9 +29,11 @@
   first 20 minutes are this match under a stale overlay. Red players lined up at the centre circle at 0:00 (kick-off).
 - Kyzylzhar = RED in m1 (red players celebrate at the right corner flag at 55:35–55:38, overlay turns 1:0
   Кызылжар right after). Zhaiyk = teal.
-- Halves: kick-off at 0:00 (red players at the centre circle). Empty pitch / half-time from ≈ 37:00 to ≈ 48:00;
-  2nd half kick-off ≈ 48:30 (players at the centre circle). U13: 2 × 35 min.
+- Halves (video s): 1st 0–2130 (pitch empty from ≈ 36:00), 2nd 2915–5130 (players at the centre circle 48:30–48:35,
+  match over ≈ 85:30). analyze.py --halves 0-2130,2915-5130. U13: 2 × 35 min.
 - Goal 1:0 Кызылжар ≈ 55:30 video (2nd half ≈ 7'): long spell of pressure and set pieces in Zhaiyk's box on the right
   (54:38–55:32), ball scrambled in.
+- Equaliser 1:1 ≈ 61:00 video (2nd half ≈ 12'): mirror image of our goal — a minute of Zhaiyk pressure and set pieces
+  in Kyzylzhar's box on the left (60:09–61:00), ball forced in; overlay 1:1 from 61:21.
 - Overlay score: 1:0 Кызылжар between 55:45 and 56:00 video (3345–3360 s); 1:1 between 61:15 and 61:30
   (3675–3690 s); still 1:1 at 90:00. The goals themselves come before the overlay changes.
