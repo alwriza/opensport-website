@@ -1,6 +1,7 @@
 #!/bin/bash
-# Download the two club matches on Kaggle (YouTube asks the GCP VM to sign in) and make the
-# copies.  Run in the foreground: started through bg.sh, yt-dlp does not find deno.
+# Download the two club matches on Kaggle (YouTube asks the GCP VM to sign in).
+# Needs: pip install -U --pre "yt-dlp[default]" deno.  Run it in the foreground: started
+# through bg.sh, yt-dlp does not find deno and YouTube answers 403.
 set -euo pipefail
 mkdir -p /kaggle/temp/v && cd /kaggle/temp/v
 yt-dlp --no-playlist --no-progress -N 8 -f bv -S res:1080,vcodec:h264 -o m1.mp4 https://www.youtube.com/watch?v=8qF5yFr9oJc
