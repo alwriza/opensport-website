@@ -21,9 +21,11 @@ ev() {  # match gpu start end
   CUDA_VISIBLE_DEVICES=$2 DEVICE=cuda python club/tdeed_events.py --video /kaggle/temp/v/$1.mp4 \
     --tdeed "/kaggle/temp/tdeed_$1" --out /kaggle/temp/out/$1/events.json --start $3 --end $4
 }
-ev m1 0 0 0 > $K/m1_events.log 2>&1 &
-ev m2 1 960 7700 > $K/m2_events.log 2>&1 &
-wait
+# wait on the two PIDs: a bare `wait` also waits for the tee behind `exec > >(tee ...)` and never returns
+pids=()
+[ -s /kaggle/temp/out/m1/events.json ] || { ev m1 0 0 0 > $K/m1_events.log 2>&1 & pids+=($!); }
+[ -s /kaggle/temp/out/m2/events.json ] || { ev m2 1 960 7700 > $K/m2_events.log 2>&1 & pids+=($!); }
+[ ${#pids[@]} -eq 0 ] || wait "${pids[@]}"
 tail -n 2 $K/m1_events.log $K/m2_events.log
 
 step post

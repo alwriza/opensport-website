@@ -18,9 +18,9 @@ bash $C/kaggle_fetch.sh || exit 1
 
 step tracking + events, both matches
 cd /kaggle/working/opensport/research-pipeline
-bash $C/run_match.sh m1 0 roboflow red,teal > $K/m1.log 2>&1 &
-bash $C/run_match.sh m2 1 coco white,sky 960 7700 > $K/m2.log 2>&1 &
-wait
+bash $C/run_match.sh m1 0 roboflow red,teal > $K/m1.log 2>&1 & p1=$!
+bash $C/run_match.sh m2 1 coco white,sky 960 7700 > $K/m2.log 2>&1 & p2=$!
+wait $p1 $p2   # not a bare wait: that also waits for the tee behind exec > >(tee ...) and never returns
 tail -n 3 $K/m1.log $K/m2.log
 
 step post
