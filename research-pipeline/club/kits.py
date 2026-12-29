@@ -72,7 +72,7 @@ def assign_teams(det: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     det = det.copy()
     det["team"] = -1
     ok = (det.cls == PLAYER) & det[KIT_COLS[0]].notna()
-    fit = det[ok]
+    fit = det[ok & det.px.between(-3, 123) & det.py.between(-3, 73)]  # on the pitch: no spectators in the fit
     if len(fit) > FIT_SAMPLE:
         fit = fit.sample(FIT_SAMPLE, random_state=0)
     km = KMeans(n_clusters=2, n_init=10, random_state=0).fit(np.sqrt(fit[KIT_COLS].values))
