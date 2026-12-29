@@ -27,5 +27,11 @@
 - Overlay "…KazAst 0-4 Тобол" until ≈ 20:00 video, then "Кызылжар 0-0 Жайык" (operator edits it at 20:00–21:00:
   names first, "кар 0-4 Жайык" at 20:30, then 0-0). Play runs on with the same red/teal kits across the switch: the
   first 20 minutes are this match under a stale overlay. Red players lined up at the centre circle at 0:00 (kick-off).
+- Kyzylzhar = RED in m1 (red players celebrate at the right corner flag at 55:35–55:38, overlay turns 1:0
+  Кызылжар right after). Zhaiyk = teal.
+- Halves: kick-off at 0:00 (red players at the centre circle). Empty pitch / half-time from ≈ 37:00 to ≈ 48:00;
+  2nd half kick-off ≈ 48:30 (players at the centre circle). U13: 2 × 35 min.
+- Goal 1:0 Кызылжар ≈ 55:30 video (2nd half ≈ 7'): long spell of pressure and set pieces in Zhaiyk's box on the right
+  (54:38–55:32), ball scrambled in.
 - Overlay score: 1:0 Кызылжар between 55:45 and 56:00 video (3345–3360 s); 1:1 between 61:15 and 61:30
   (3675–3690 s); still 1:1 at 90:00. The goals themselves come before the overlay changes.

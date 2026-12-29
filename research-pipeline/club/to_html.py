@@ -3,7 +3,8 @@
     python3 club/to_html.py report.md --out report.html
 
 Image and video paths in the Markdown are relative to the Markdown file; videos go in as raw HTML,
-e.g. <video controls width="100%" src="clips/goal1.mp4"></video>.
+e.g. <video controls width="100%" src="clips/goal1.mp4"></video>. A line {{include m1/tables.md}}
+is replaced by that file.
 """
 
 from __future__ import annotations
@@ -48,11 +49,14 @@ def main() -> None:
     p.add_argument("md")
     p.add_argument("--out", required=True)
     a = p.parse_args()
+    base = os.path.dirname(os.path.abspath(a.md))
     with open(a.md, encoding="utf-8") as f:
         text = f.read()
+    text = re.sub(r"^\{\{include (.+?)\}\}$", lambda m: open(os.path.join(base, m.group(1)), encoding="utf-8").read(),
+                  text, flags=re.M)
     title = next((line[2:].strip() for line in text.splitlines() if line.startswith("# ")), "Отчёт")
     body = markdown.markdown(text, extensions=["tables", "sane_lists"])
-    body = inline_media(body, os.path.dirname(os.path.abspath(a.md)))
+    body = inline_media(body, base)
     with open(a.out, "w", encoding="utf-8") as f:
         f.write(f'<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>{title}</title>'
                 f'<meta name="viewport" content="width=device-width, initial-scale=1"><style>{CSS}</style></head>'
