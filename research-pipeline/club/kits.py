@@ -4,7 +4,7 @@ Each player detection gets a colour histogram of its shirt (torso of the box, gr
 12 hue bins for coloured pixels plus 2 bins for pixels with little colour: dark (black kits,
 shadow) and light (white or grey; one bin, so that a white shirt in shade stays a white shirt). KMeans(2) on the square roots of those histograms (Hellinger distance) over all
 outfield-player detections gives the two kits; a detection farther from its nearer kit than
-3/4 of the distance between the kits (subs in bibs, a referee the detector called a player, two
+0.6 of the distance between the kits (subs in bibs, a referee the detector called a player, two
 players overlapping) gets team -1.
 Per detection, not per track: ByteTrack ids switch when players cross, and a switched track
 would drag the wrong kit into a whole track.
@@ -42,7 +42,7 @@ DARK_V = 80                           # brightness below which an uncoloured pix
 N_BINS = HUE_BINS + 2
 KIT_COLS = [f"kit{i}" for i in range(N_BINS)]
 MIN_PIXELS = 15
-FAR_OF_GAP = 0.75                     # farther than this x the kit-to-kit distance = no team
+FAR_OF_GAP = 0.6                      # farther than this x the kit-to-kit distance = no team
 FIT_SAMPLE = 30000
 SEED_ROUNDS = 5
 
