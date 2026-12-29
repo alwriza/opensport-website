@@ -163,7 +163,7 @@ def turnovers(poss: pd.DataFrame) -> pd.DataFrame:
 
 def speeds(players: pd.DataFrame) -> pd.DataFrame:
     """Speed of each track between consecutive samples, smoothed; jumps are dropped."""
-    p = players.sort_values(["track", "t"]).copy()
+    p = players[players.track >= 0].sort_values(["track", "t"]).copy()  # -1: not confirmed by the tracker
     for c in ("px", "py"):
         p[c] = p.groupby("track")[c].transform(lambda s: s.rolling(5, center=True, min_periods=3).median())
     dt = p.groupby("track").t.diff()

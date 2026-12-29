@@ -14,6 +14,15 @@ Models: Roboflow sports YOLOv8 player/goalkeeper/referee/ball detector, ball det
 640 px tiles (6 per 1080p frame; on the whole frame at 1280 px it found the ball on 20 of 160
 match frames against 129 on tiles, see ball_check.py), pitch keypoint detector (32 points) ->
 homography, ByteTrack, teams from shirt colour histograms per detection (kits.py).
+
+--detector coco (for zoomed TV broadcasts): the Roboflow player model, trained on wide tactical
+shots, found 0 of ~10 clearly visible players on Okzhetpes - Kyzylzhar frames; a COCO YOLO11x person
+detector is used there instead (person -> player, sports ball -> ball candidate; referees and
+goalkeepers end up without a team by kit colour; people off the pitch are dropped by position).
+
+Every detection is kept, with its tracker id when ByteTrack confirmed it (-1 otherwise): at 5 samples
+a second with camera pans ByteTrack confirms new tracks late, and dropping unconfirmed boxes threw
+away about half the players.
 """
 
 from __future__ import annotations
@@ -37,6 +46,7 @@ from ultralytics import YOLO
 from kits import KIT_COLS, N_BINS, assign_teams, kit_histogram
 
 BALL, GOALKEEPER, PLAYER, REFEREE = 0, 1, 2, 3
+COCO_PERSON, COCO_BALL = 0, 32
 PITCH_VERTICES_M = np.array(SoccerPitchConfiguration().vertices, dtype=np.float32) / 100.0  # 120 x 70 m
 KEYPOINT_CONF = 0.5
 MIN_KEYPOINTS = 4
@@ -84,6 +94,17 @@ def to_pitch(h: np.ndarray | None, points: np.ndarray) -> np.ndarray:
     return cv2.perspectiveTransform(points.reshape(-1, 1, 2).astype(np.float32), h).reshape(-1, 2)
 
 
+def tracker_ids(dets: sv.Detections, tracked: sv.Detections) -> np.ndarray:
+    """Tracker id of each detection (-1 where ByteTrack did not confirm it), matched by box."""
+    ids = np.full(len(dets), -1, int)
+    if len(tracked) and len(dets):
+        iou = sv.box_iou_batch(dets.xyxy, tracked.xyxy)
+        best = iou.argmax(axis=1)
+        ok = iou[np.arange(len(dets)), best] > 0.9
+        ids[ok] = tracked.tracker_id[best[ok]]
+    return ids
+
+
 def read_frames(cap, first: int, last: int, stride: int, out: queue.Queue) -> None:
     """Decode in a thread (OpenCV releases the GIL) so the GPU never waits for the decoder."""
     idx = first
@@ -103,7 +124,7 @@ def read_frames(cap, first: int, last: int, stride: int, out: queue.Queue) -> No
 
 def run(args: argparse.Namespace) -> None:
     os.makedirs(os.path.join(args.out, "qa"), exist_ok=True)
-    players = YOLO(os.path.join(args.weights, "football-player-detection.pt"))
+    players = YOLO("yolo11x.pt" if args.detector == "coco" else os.path.join(args.weights, "football-player-detection.pt"))
     ball_model = YOLO(os.path.join(args.weights, "football-ball-detection.pt"))
     pitch_model = YOLO(os.path.join(args.weights, "football-pitch-detection.pt"))
     tracker = sv.ByteTrack(frame_rate=args.fps, minimum_consecutive_frames=1)
@@ -135,7 +156,8 @@ def run(args: argparse.Namespace) -> None:
         frames = [f for _, f in batch]
         h_img, w_img = frames[0].shape[:2]
         origins = tile_origins(w_img, h_img)
-        p_res = timed("players", players, frames, imgsz=1280, conf=PERSON_CONF, half=True, verbose=False, device=args.device)
+        p_res = timed("players", players, frames, imgsz=1280, conf=PERSON_CONF, half=True, verbose=False, device=args.device,
+                      **({"classes": [COCO_PERSON, COCO_BALL]} if args.detector == "coco" else {}))
         k_res = timed("pitch", pitch_model, frames, half=True, verbose=False, device=args.device)
         tiles = [f[y:y + TILE, x:x + TILE] for f in frames for x, y in origins]
         b_res = timed("ball", ball_model, tiles, imgsz=TILE, conf=BALL_CONF, half=True, verbose=False, device=args.device)
@@ -143,10 +165,17 @@ def run(args: argparse.Namespace) -> None:
         for i, (idx, frame) in enumerate(batch):
             t = idx / fps
             dets = sv.Detections.from_ultralytics(p_res[i])
-            people = tracker.update_with_detections(dets[dets.class_id != BALL])
+            if args.detector == "coco":
+                dets.class_id = np.where(dets.class_id == COCO_BALL, BALL, PLAYER)
+            people = dets[dets.class_id != BALL]
+            people.tracker_id = tracker_ids(people, tracker.update_with_detections(people))
             h, n_kp, kp_area = homography(k_res[i])
             feet = people.get_anchors_coordinates(sv.Position.BOTTOM_CENTER)
             on_pitch = to_pitch(h, feet)
+            inside = np.isfinite(on_pitch[:, 0]) & (on_pitch[:, 0] > -3) & (on_pitch[:, 0] < 123) & \
+                (on_pitch[:, 1] > -3) & (on_pitch[:, 1] < 73)
+            if h is not None:  # spectators, staff and ball boys off the pitch
+                people, on_pitch = people[inside], on_pitch[inside]
             for j in range(len(people)):
                 x1, y1, x2, y2 = people.xyxy[j]
                 tid = int(people.tracker_id[j])
@@ -218,7 +247,7 @@ def run(args: argparse.Namespace) -> None:
         raise RuntimeError("no detections at all")
 
     # One class per track (the detector flickers between player and goalkeeper), teams per detection.
-    det["track_cls"] = det.groupby("track")["cls"].transform(lambda s: s.mode().iat[0])
+    det["track_cls"] = det.groupby("track")["cls"].transform(lambda s: s.mode().iat[0]).where(det.track >= 0, det.cls)
     det, kits = assign_teams(det)
 
     det.to_parquet(os.path.join(args.out, "detections.parquet"), index=False)
@@ -242,6 +271,7 @@ def main() -> None:
     p.add_argument("--start", type=float, default=0.0)
     p.add_argument("--end", type=float, default=0.0)
     p.add_argument("--device", default="cuda:0")
+    p.add_argument("--detector", choices=["roboflow", "coco"], default="roboflow")
     run(p.parse_args())
 
 
