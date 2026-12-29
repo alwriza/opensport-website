@@ -33,7 +33,7 @@ from config import CLASS_MAP, TDEED_FPS, TDEED_FRAME_WH, TDEED_MODEL, TDEED_THRE
 from metrics import CLASSES, Label, Pred, match, prf  # noqa: E402
 
 FINETUNED_MODEL = "SoccerNetBall_opensport"
-ACC_GRAD_ITER = 2  # batch_size must divide by it
+ACC_GRAD_ITER = 4  # one clip per step: two clips of 100 frames at 796x448 still OOM a 15 GB T4
 TOLERANCES_S = [0.48, 1.0]
 THRESHOLDS = [0.2, 0.3, 0.4, 0.5]
 
@@ -126,7 +126,7 @@ def train(data: str, tdeed: str, work: str, split: dict, lr: float, epochs: int,
         random.seed(seed)
         np.random.seed(seed)
 
-    # A T4 (15 GB) runs out of memory at the config's batch of 4 clips; accumulate gradients instead, as train_tdeed.py does.
+    # A T4 (15 GB) runs out of memory above one clip per step; accumulate gradients instead, as train_tdeed.py does.
     loader = dict(batch_size=args.batch_size // ACC_GRAD_ITER, pin_memory=True, num_workers=args.num_workers, prefetch_factor=2,
                   persistent_workers=True, worker_init_fn=seed_worker)
     train_loader = DataLoader(train_data, shuffle=False, **loader)
