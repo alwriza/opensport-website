@@ -1,0 +1,62 @@
+"""Markdown report -> one self-contained HTML file (images inlined), to send as a single file.
+
+    python3 club/to_html.py report.md --out report.html
+
+Image paths in the Markdown are relative to the Markdown file.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import mimetypes
+import os
+import re
+
+import markdown
+
+CSS = """
+body { font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif; max-width: 1100px; margin: 32px auto;
+       padding: 0 20px; color: #1d1d1f; line-height: 1.5; }
+h1 { font-size: 30px; margin-bottom: 4px; } h2 { margin-top: 44px; border-bottom: 2px solid #d7263d; padding-bottom: 4px; }
+h3 { margin-top: 28px; } img { max-width: 100%; border-radius: 6px; margin: 8px 0; }
+table { border-collapse: collapse; margin: 12px 0; font-size: 14px; } th, td { border: 1px solid #ddd; padding: 6px 10px; }
+th { background: #f4f4f6; text-align: left; } td { vertical-align: top; }
+blockquote { border-left: 4px solid #1b98e0; margin: 12px 0; padding: 4px 14px; background: #f3f8fc; }
+code { background: #f4f4f6; padding: 1px 4px; border-radius: 4px; }
+"""
+
+
+def inline_images(html: str, base: str) -> str:
+    def repl(m: re.Match) -> str:
+        src = m.group(2)
+        if src.startswith(("http:", "https:", "data:")):
+            return m.group(0)
+        path = os.path.join(base, src)
+        mime = mimetypes.guess_type(path)[0] or "image/png"
+        with open(path, "rb") as f:
+            data = base64.b64encode(f.read()).decode()
+        return f'{m.group(1)}data:{mime};base64,{data}{m.group(3)}'
+
+    return re.sub(r'(<img[^>]*src=")([^"]+)(")', repl, html)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("md")
+    p.add_argument("--out", required=True)
+    a = p.parse_args()
+    with open(a.md, encoding="utf-8") as f:
+        text = f.read()
+    title = next((line[2:].strip() for line in text.splitlines() if line.startswith("# ")), "Отчёт")
+    body = markdown.markdown(text, extensions=["tables", "sane_lists"])
+    body = inline_images(body, os.path.dirname(os.path.abspath(a.md)))
+    with open(a.out, "w", encoding="utf-8") as f:
+        f.write(f'<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>{title}</title>'
+                f'<meta name="viewport" content="width=device-width, initial-scale=1"><style>{CSS}</style></head>'
+                f'<body>{body}</body></html>')
+    print(f"{a.out}: {os.path.getsize(a.out) / 1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    main()
