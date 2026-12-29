@@ -21,7 +21,10 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import queue
+import threading
 import time
+from collections import defaultdict
 
 import cv2
 import numpy as np
@@ -101,6 +104,23 @@ class Embedder:
         return np.concatenate(out) if out else np.zeros((0, 768), np.float32)
 
 
+def read_frames(cap, first: int, last: int, stride: int, out: queue.Queue) -> None:
+    """Decode in a thread (OpenCV releases the GIL) so the GPU never waits for the decoder."""
+    idx = first
+    while idx < last:
+        if (idx - first) % stride:
+            if not cap.grab():
+                break
+            idx += 1
+            continue
+        ok, frame = cap.read()
+        if not ok:
+            break
+        out.put((idx, frame))
+        idx += 1
+    out.put(None)
+
+
 def run(args: argparse.Namespace) -> None:
     os.makedirs(os.path.join(args.out, "qa"), exist_ok=True)
     players = YOLO(os.path.join(args.weights, "football-player-detection.pt"))
@@ -126,15 +146,23 @@ def run(args: argparse.Namespace) -> None:
     qa_every = max(1, int(QA_EVERY_S * fps))
     t0 = time.time()
     batch: list[tuple[int, np.ndarray]] = []
+    spent: dict[str, float] = defaultdict(float)
+
+    def timed(name: str, fn, *a, **k):
+        s0 = time.time()
+        r = fn(*a, **k)
+        spent[name] += time.time() - s0
+        return r
 
     def flush() -> None:
         frames = [f for _, f in batch]
         h_img, w_img = frames[0].shape[:2]
         origins = tile_origins(w_img, h_img)
-        p_res = players(frames, imgsz=1280, conf=PERSON_CONF, half=True, verbose=False, device=args.device)
-        k_res = pitch_model(frames, half=True, verbose=False, device=args.device)
+        p_res = timed("players", players, frames, imgsz=1280, conf=PERSON_CONF, half=True, verbose=False, device=args.device)
+        k_res = timed("pitch", pitch_model, frames, half=True, verbose=False, device=args.device)
         tiles = [f[y:y + TILE, x:x + TILE] for f in frames for x, y in origins]
-        b_res = ball_model(tiles, imgsz=TILE, conf=BALL_CONF, half=True, verbose=False, device=args.device)
+        b_res = timed("ball", ball_model, tiles, imgsz=TILE, conf=BALL_CONF, half=True, verbose=False, device=args.device)
+        s0 = time.time()
         crops: list[np.ndarray] = []
         crop_tracks: list[int] = []
         for i, (idx, frame) in enumerate(batch):
@@ -184,8 +212,9 @@ def run(args: argparse.Namespace) -> None:
             frame_rows.append(row)
             if (idx - first) % qa_every < stride:
                 cv2.imwrite(os.path.join(args.out, "qa", f"{idx:07d}.jpg"), frame, [cv2.IMWRITE_JPEG_QUALITY, 85])
+        spent["per-frame python"] += time.time() - s0
         if crops:
-            emb = embed(crops)
+            emb = timed("siglip", embed, crops)
             for tid, e in zip(crop_tracks, emb):
                 if tid in track_sum:
                     track_sum[tid] += e
@@ -195,29 +224,30 @@ def run(args: argparse.Namespace) -> None:
                     track_n[tid] = 1
         batch.clear()
 
+    frames_q: queue.Queue = queue.Queue(maxsize=64)
+    threading.Thread(target=read_frames, args=(cap, first, last, stride, frames_q), daemon=True).start()
     idx = first
     done = 0
-    while idx < last:
-        if (idx - first) % stride:
-            if not cap.grab():
-                break
-            idx += 1
-            continue
-        ok, frame = cap.read()
-        if not ok:
+    while True:
+        s0 = time.time()
+        item = frames_q.get()
+        spent["waiting for decoder"] += time.time() - s0
+        if item is None:
             break
-        batch.append((idx, frame))
-        idx += 1
+        idx = item[0]
+        batch.append(item)
         if len(batch) == BATCH:
             flush()
             done += BATCH
-            if done % (BATCH * 50) == 0:
+            if done % (BATCH * 25) == 0:
                 rate = done / (time.time() - t0)
                 left = (last - idx) / stride / rate / 60
-                print(f"  t={idx / fps / 60:.1f} min, {rate:.1f} sampled frames/s, ~{left:.0f} min left", flush=True)
+                busy = ", ".join(f"{k} {v:.0f}s" for k, v in sorted(spent.items(), key=lambda kv: -kv[1]))
+                print(f"  t={idx / fps / 60:.1f} min, {rate:.1f} sampled frames/s, ~{left:.0f} min left | {busy}", flush=True)
     if batch:
         flush()
     cap.release()
+    idx += 1
 
     det = pd.DataFrame(det_rows)
     frames_df = pd.DataFrame(frame_rows)
