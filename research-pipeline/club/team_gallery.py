@@ -1,5 +1,5 @@
-"""Crops of each team cluster, goalkeepers and referees in one image: to name the clusters
-(which one is our club) and to see how clean the split is.
+"""Random detections of each team, of players left without a team, goalkeepers and referees in one
+image: to name the teams (which one is our club) and to see how clean the split is.
 
     python3 club/team_gallery.py --run out/m1 --video m1.mp4 --out out/m1/teams.jpg [--per-group 40]
 """
@@ -38,15 +38,15 @@ def main() -> None:
     det = pd.read_parquet(os.path.join(a.run, "detections.parquet"))
     det = det[(det.y2 - det.y1) >= 60]
     groups = [
-        (f"team 0 ({(det.drop_duplicates('track').team == 0).sum()} tracks)", det[det.team == 0]),
-        (f"team 1 ({(det.drop_duplicates('track').team == 1).sum()} tracks)", det[det.team == 1]),
+        (f"team 0 ({(det.team == 0).sum()} detections)", det[det.team == 0]),
+        (f"team 1 ({(det.team == 1).sum()} detections)", det[det.team == 1]),
+        (f"players without a team ({((det.cls == 2) & (det.team < 0)).sum()})", det[(det.cls == 2) & (det.team < 0)]),
         ("goalkeepers", det[det.track_cls == 1]),
         ("referees", det[det.track_cls == 3]),
     ]
     cap = cv2.VideoCapture(a.video)
     bands = []
     for name, g in groups:
-        g = g.sort_values("conf", ascending=False).drop_duplicates("track")
         pick = g.sample(min(a.per_group, len(g)), random_state=0).sort_values("frame")
         cells = []
         for _, r in pick.iterrows():
