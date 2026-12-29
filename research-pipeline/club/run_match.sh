@@ -7,7 +7,7 @@
 # its own symlinked T-DEED copy because T-DEED always writes inference_output/ in its cwd.
 set -euo pipefail
 m=$1; gpu=$2; detector=$3; kits=$4; start=${5:-0}; end=${6:-0}
-export CUDA_VISIBLE_DEVICES=$gpu
+export CUDA_VISIBLE_DEVICES=$gpu DEVICE=cuda   # DEVICE: read by the patched T-DEED (patch_tdeed.py)
 cd /kaggle/working/opensport/research-pipeline
 v=/kaggle/temp/v/$m.mp4
 o=/kaggle/temp/out/$m
