@@ -1,13 +1,19 @@
 """Teams from kit colour.
 
-Each player detection gets the median Lab colour of its shirt (torso of the box, grass pixels
-left out). KMeans(2) over all outfield-player detections gives the two kits; a detection far from
-both (subs in bibs, a referee the detector called a player, two players overlapping) gets team -1.
-Per detection, not per track: ByteTrack ids switch when players cross, and a switched track would
-drag the wrong kit into a whole track.
+Each player detection gets a colour histogram of its shirt (torso of the box, grass left out):
+12 hue bins for coloured pixels plus 2 bins for pixels with little colour: dark (black kits,
+shadow) and light (white or grey; one bin, so that a white shirt in shade stays a white shirt). KMeans(2) on the square roots of those histograms (Hellinger distance) over all
+outfield-player detections gives the two kits; a detection farther from its nearer kit than
+3/4 of the distance between the kits (subs in bibs, a referee the detector called a player, two
+players overlapping) gets team -1.
+Per detection, not per track: ByteTrack ids switch when players cross, and a switched track
+would drag the wrong kit into a whole track.
 
-Replaced SigLIP + UMAP + KMeans per track: on 3 minutes of Kyzylzhar - Zhaiyk (red vs teal), 8 of
-40 sampled tracks of its 'teal' team were red players.
+Why a histogram and not one colour: on Okzhetpes - Kyzylzhar the sky-blue-and-white shirts
+average out to a colour close to a white shirt in shade, and a split on the median colour put
+about a quarter of the white players into the sky-blue team. Before that, SigLIP + UMAP +
+KMeans per track put 8 of 40 sampled tracks of red players into the teal team (Kyzylzhar -
+Zhaiyk).
 
     python3 club/kits.py --run out/m1      # (re)assign teams in detections.parquet
 """
@@ -25,49 +31,60 @@ from sklearn.cluster import KMeans
 GOALKEEPER, PLAYER, REFEREE = 1, 2, 3
 SHIRT_Y, SHIRT_X = (0.18, 0.48), (0.2, 0.8)
 GRASS_H, GRASS_S = (35, 80), 60       # OpenCV hue 0-180; teal shirts sit at ~88, just above
+COLOURED_S = 70                       # saturation from which a pixel counts as coloured
+HUE_BINS = 12
+DARK_V = 80                           # brightness below which an uncoloured pixel is dark
+N_BINS = HUE_BINS + 2
+KIT_COLS = [f"kit{i}" for i in range(N_BINS)]
 MIN_PIXELS = 15
-FAR = 3.0                             # x the median distance to the own kit = not this kit
+FAR_OF_GAP = 0.75                     # farther than this x the kit-to-kit distance = no team
 FIT_SAMPLE = 30000
 
 
-def kit_colour(frame: np.ndarray, x1: float, y1: float, x2: float, y2: float) -> tuple[float, float, float]:
-    """Median (L, a, b) of the shirt, L in 0-100 and a, b around 0; NaNs if too little shirt shows."""
+def kit_histogram(frame: np.ndarray, x1: float, y1: float, x2: float, y2: float) -> np.ndarray:
+    """Share of shirt pixels per colour bin (sums to 1); NaNs if too little shirt shows."""
     h, w = y2 - y1, x2 - x1
     ya, yb = int(y1 + SHIRT_Y[0] * h), int(y1 + SHIRT_Y[1] * h)
     xa, xb = int(x1 + SHIRT_X[0] * w), int(x1 + SHIRT_X[1] * w)
     shirt = frame[max(ya, 0):max(yb, 0), max(xa, 0):max(xb, 0)]
     if shirt.size == 0:
-        return np.nan, np.nan, np.nan
-    hsv = cv2.cvtColor(shirt, cv2.COLOR_BGR2HSV).reshape(-1, 3)
-    grass = (hsv[:, 0] >= GRASS_H[0]) & (hsv[:, 0] <= GRASS_H[1]) & (hsv[:, 1] > GRASS_S)
-    lab = cv2.cvtColor(shirt, cv2.COLOR_BGR2LAB).reshape(-1, 3)[~grass].astype(np.float32)
-    if len(lab) < MIN_PIXELS:
-        return np.nan, np.nan, np.nan
-    med = np.median(lab, axis=0)
-    return float(med[0] * 100 / 255), float(med[1] - 128), float(med[2] - 128)
+        return np.full(N_BINS, np.nan, np.float32)
+    hsv = cv2.cvtColor(shirt, cv2.COLOR_BGR2HSV).reshape(-1, 3).astype(np.int32)
+    hue, sat, val = hsv[:, 0], hsv[:, 1], hsv[:, 2]
+    keep = ~((hue >= GRASS_H[0]) & (hue <= GRASS_H[1]) & (sat > GRASS_S))
+    if keep.sum() < MIN_PIXELS:
+        return np.full(N_BINS, np.nan, np.float32)
+    hue, sat, val = hue[keep], sat[keep], val[keep]
+    coloured = sat >= COLOURED_S
+    out = np.zeros(N_BINS, np.float32)
+    np.add.at(out, np.minimum(hue[coloured] * HUE_BINS // 180, HUE_BINS - 1), 1)
+    np.add.at(out, HUE_BINS + (val[~coloured] >= DARK_V), 1)
+    return out / len(hue)
 
 
-def features(d: pd.DataFrame) -> np.ndarray:
-    return np.stack([d.kit_l.values / 2, d.kit_a.values, d.kit_b.values], axis=1)
+def bin_names() -> list[str]:
+    step = 360 // HUE_BINS
+    return [f"hue{i * step}-{(i + 1) * step}" for i in range(HUE_BINS)] + ["dark", "light"]
 
 
 def assign_teams(det: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Adds 'team' (0/1, -1 = none) per detection; returns the kit centres for the record."""
     det = det.copy()
     det["team"] = -1
-    ok = (det.cls == PLAYER) & det.kit_l.notna()
+    ok = (det.cls == PLAYER) & det[KIT_COLS[0]].notna()
     fit = det[ok]
     if len(fit) > FIT_SAMPLE:
         fit = fit.sample(FIT_SAMPLE, random_state=0)
-    km = KMeans(n_clusters=2, n_init=10, random_state=0).fit(features(fit))
-    x = features(det[ok])
+    km = KMeans(n_clusters=2, n_init=10, random_state=0).fit(np.sqrt(fit[KIT_COLS].values))
+    x = np.sqrt(det.loc[ok, KIT_COLS].values)
     dist = np.linalg.norm(x[:, None, :] - km.cluster_centers_[None], axis=2)
     label = dist.argmin(axis=1)
     own = dist[np.arange(len(x)), label]
-    limit = FAR * np.median(own)
+    limit = FAR_OF_GAP * float(np.linalg.norm(km.cluster_centers_[0] - km.cluster_centers_[1]))
     det.loc[ok, "team"] = np.where(own <= limit, label, -1)
-    centres = {int(k): [round(float(v), 1) for v in c] for k, c in enumerate(km.cluster_centers_)}
-    return det, {"kit_centres_l2_a_b": centres, "far_limit": round(float(limit), 1),
+    centres = {int(k): {b: round(float(v) ** 2, 2) for b, v in zip(bin_names(), c) if v ** 2 >= 0.05}
+               for k, c in enumerate(km.cluster_centers_)}
+    return det, {"kits": centres, "far_limit": round(float(limit), 3),
                  "player_detections_without_team_pct": round(float(100 * (det.loc[ok, "team"] < 0).mean()), 1)}
 
 

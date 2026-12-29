@@ -4,7 +4,7 @@
 
 Writes into --out:
   detections.parquet  one row per person on a sampled frame: tracker id, class, box,
-                      position on the pitch in metres (120 x 70 frame), shirt colour, team
+                      position on the pitch in metres (120 x 70 frame), shirt colour histogram, team
   frames.parquet      one row per sampled frame: homography (pixels -> metres) and its
                       support, the ball in pixels and metres
   qa/<frame>.jpg      a raw frame every 2 minutes, to check the models by eye
@@ -13,7 +13,7 @@ Writes into --out:
 Models: Roboflow sports YOLOv8 player/goalkeeper/referee/ball detector, ball detector on
 640 px tiles (6 per 1080p frame; on the whole frame at 1280 px it found the ball on 20 of 160
 match frames against 129 on tiles, see ball_check.py), pitch keypoint detector (32 points) ->
-homography, ByteTrack, teams from shirt colour per detection (kits.py).
+homography, ByteTrack, teams from shirt colour histograms per detection (kits.py).
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ import torch
 from sports.configs.soccer import SoccerPitchConfiguration
 from ultralytics import YOLO
 
-from kits import assign_teams, kit_colour
+from kits import KIT_COLS, N_BINS, assign_teams, kit_histogram
 
 BALL, GOALKEEPER, PLAYER, REFEREE = 0, 1, 2, 3
 PITCH_VERTICES_M = np.array(SoccerPitchConfiguration().vertices, dtype=np.float32) / 100.0  # 120 x 70 m
@@ -151,13 +151,13 @@ def run(args: argparse.Namespace) -> None:
                 x1, y1, x2, y2 = people.xyxy[j]
                 tid = int(people.tracker_id[j])
                 cls = int(people.class_id[j])
-                kit = kit_colour(frame, x1, y1, x2, y2) if cls in (PLAYER, GOALKEEPER) and y2 - y1 >= MIN_CROP_H else (np.nan,) * 3
+                kit = kit_histogram(frame, x1, y1, x2, y2) if cls in (PLAYER, GOALKEEPER) and y2 - y1 >= MIN_CROP_H else np.full(N_BINS, np.nan)
                 det_rows.append({
                     "frame": idx, "t": round(t, 3), "track": tid, "cls": cls,
                     "conf": round(float(people.confidence[j]), 3),
                     "x1": float(x1), "y1": float(y1), "x2": float(x2), "y2": float(y2),
                     "px": float(on_pitch[j, 0]), "py": float(on_pitch[j, 1]),
-                    "kit_l": kit[0], "kit_a": kit[1], "kit_b": kit[2],
+                    **dict(zip(KIT_COLS, kit.tolist())),
                 })
             # Ball: best of the tile detector and the player model's ball class.
             cand_xy, cand_conf = [], []
