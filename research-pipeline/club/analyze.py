@@ -1,7 +1,10 @@
 """Team analytics for the club report from club/track.py output (+ T-DEED events).
 
-    python3 club/analyze.py --run out/m1 --out report/m1 --ours-team 0 [--events out/m1/events.json]
-        [--ours-name Кызылжар --opp-name Жайык] [--kickoffs 977,4728] [--hsr-kmh 19.8]
+    python3 club/analyze.py --run out/m2 --out report/m2 --ours-team 1 --halves 984-3790,4732-7650
+        [--events out/m2/events.json] [--ours-name Кызылжар --opp-name Окжетпес] [--hsr-kmh 19.8]
+
+--halves: video seconds from each kick-off to the end of that half, read off the broadcast
+(scoreboard clock, contact sheets). Everything outside them is left out.
 
 Everything is per team, never per player: players are tracked only while they are on screen,
 so identities break. Coordinates are metres on a 120 x 70 pitch, turned so that our team always
@@ -60,25 +63,16 @@ def play_mask(frames: pd.DataFrame) -> pd.Series:
     return ok.astype(float).rolling(100, center=True, min_periods=1).mean() > 0.5
 
 
-def periods(players: pd.DataFrame, ours: int) -> list[tuple[float, float, int]]:
-    """Halves from the sides the teams defend: the sign of (our mean x - their mean x) over time.
+def periods(players: pd.DataFrame, ours: int, halves: list[tuple[float, float]]) -> list[tuple[float, float, int]]:
+    """For each half, the side we defend: the sign of (our mean x - their mean x) over its frames.
     Returns [(t_start, t_end, sign)], sign +1 when we defend the right side (x must be flipped)."""
     per = players.groupby(["t", "team"]).px.mean().unstack().dropna()
-    diff = (per[ours] - per[1 - ours]).rolling(240, center=True, min_periods=40).median().dropna()
-    side = np.sign(diff)
-    if side.empty:
-        raise RuntimeError("no frames with both teams visible")
-    change = side.ne(side.shift()).cumsum()
-    runs = side.groupby(change).agg(["first", "size"])
-    runs["t0"] = side.index.to_series().groupby(change.values).min().values
-    runs["t1"] = side.index.to_series().groupby(change.values).max().values
-    runs = runs[runs["size"] >= 300]  # a side held for ~1 minute of samples at least
-    out: list[tuple[float, float, int]] = []
-    for _, r in runs.iterrows():
-        if out and out[-1][2] == r["first"]:
-            out[-1] = (out[-1][0], r["t1"], out[-1][2])
-        else:
-            out.append((r["t0"], r["t1"], int(r["first"])))
+    out = []
+    for t0, t1 in halves:
+        d = per[(per.index >= t0) & (per.index <= t1)]
+        if len(d) < 300:
+            raise RuntimeError(f"half {t0}-{t1}: only {len(d)} frames with both teams on the pitch")
+        out.append((t0, t1, int(np.sign((d[ours] - d[1 - ours]).median()))))
     return out
 
 
@@ -222,8 +216,11 @@ def load_events(path: str, poss: pd.DataFrame) -> pd.DataFrame:
     return ev.dropna(subset=["team_on_ball"]).assign(team_on_ball=lambda d: d.team_on_ball.astype(int))
 
 
-def window(t: pd.Series, start: float) -> pd.Series:
-    return ((t - start) // (WINDOW_MIN * 60)).astype(int)
+def window(d: pd.DataFrame, kickoffs: list[float]) -> pd.Series:
+    """'1т 05-10': half and the 5-minute stretch of it each row falls in (rows carry 'period')."""
+    since = d.t - d.period.map(lambda p: kickoffs[p - 1])
+    start = (since // (WINDOW_MIN * 60)).astype(int) * WINDOW_MIN
+    return d.period.astype(str) + "т " + start.map(lambda m: f"{m:02d}-{m + WINDOW_MIN:02d}")
 
 
 def r1(v) -> float | None:
@@ -314,7 +311,7 @@ def main() -> None:
     a.add_argument("--ours-name", default="Кызылжар")
     a.add_argument("--opp-name", default="Соперник")
     a.add_argument("--events", default="")
-    a.add_argument("--kickoffs", default="", help="video seconds of each half's kick-off; default: start of each detected half")
+    a.add_argument("--halves", required=True, help="video seconds kick-off-end of each half, e.g. 984-3790,4732-7650")
     a.add_argument("--hsr-kmh", type=float, default=19.8)
     args = a.parse_args()
     os.makedirs(args.out, exist_ok=True)
@@ -327,10 +324,11 @@ def main() -> None:
     play_t = set(frames.t[frames.play])
     det = det[det.t.isin(play_t) & det.px.between(-3, L + 3) & det.py.between(-3, W + 3)]
     players = det[(det.cls != REFEREE) & (det.team >= 0)]
-    spans = periods(players, ours)
+    halves = [tuple(float(v) for v in h.split("-")) for h in args.halves.split(",")]
+    spans = periods(players, ours, halves)
     players = orient(players, "px", "py", spans)
     frames = orient(frames[frames.t.isin(play_t)], "ball_px", "ball_py", spans)
-    kickoffs = [float(k) for k in args.kickoffs.split(",")] if args.kickoffs else [s[0] for s in spans]
+    kickoffs = [h[0] for h in halves]
 
     poss = possession(frames, players, ours)
     sh = shape(players, poss, ours)
@@ -343,7 +341,7 @@ def main() -> None:
     thirds = pd.cut(poss.ball_px, [-np.inf, 40, 80, np.inf], labels=["our_third", "middle", "their_third"]).value_counts(normalize=True)
     summary: dict = {
         "video": meta["video"],
-        "periods": [{"t0": round(t0, 1), "t1": round(t1, 1), "kickoff_used": round(k, 1)} for (t0, t1, _), k in zip(spans, kickoffs)],
+        "halves": [{"kickoff": t0, "end": t1, "we_defend": "right" if sign > 0 else "left"} for t0, t1, sign in spans],
         "open_play_min": round(len(frames) / meta["sample_fps"] / 60, 1),
         "frames_with_ball_pct": r1(100 * frames.ball_px.notna().mean()),
         "possession_pct": {names[k]: r1(100 * float(held.get(k, 0))) for k in (ours, opp)},
@@ -399,10 +397,9 @@ def main() -> None:
                                     names[opp]: r1(our_passes / their_regains) if their_regains else None}
         ev.to_csv(os.path.join(args.out, "events.csv"), index=False)
 
-    # Per 5-minute windows.
-    t_start = frames.t.min()
+    # Per 5-minute windows of each half.
     for d in (poss, sp, pr):
-        d["w"] = window(d.t, t_start)
+        d["w"] = window(d, kickoffs)
     tl = pd.DataFrame({
         "ours_possession_pct": 100 * poss.groupby("w").team_on_ball.apply(lambda s: (s == ours).sum() / max(1, s.notna().sum())),
         "ball_x_mean": poss.groupby("w").ball_px.mean(),
@@ -412,8 +409,7 @@ def main() -> None:
         "ours_hsr_pct": 100 * sp[sp.team == ours].groupby("w").v.apply(lambda v: (3.6 * v > args.hsr_kmh).mean()),
         "opp_hsr_pct": 100 * sp[sp.team == opp].groupby("w").v.apply(lambda v: (3.6 * v > args.hsr_kmh).mean()),
     })
-    tl.index = [clock(t_start + i * WINDOW_MIN * 60, kickoffs) for i in tl.index]
-    summary["timeline_5min"] = tl.round(1).reset_index().rename(columns={"index": "from"}).to_dict(orient="records")
+    summary["timeline_5min"] = tl.round(1).rename_axis("window").reset_index().to_dict(orient="records")
 
     # Figures.
     draw_heat(players, ours, f"{args.ours_name}: где были игроки (атака →)", os.path.join(args.out, "heat_ours.png"))
