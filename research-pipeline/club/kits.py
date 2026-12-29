@@ -3,9 +3,8 @@
 Each player detection gets a colour histogram of its shirt (torso of the box, grass left out):
 12 hue bins for coloured pixels plus 2 bins for pixels with little colour: dark (black kits,
 shadow) and light (white or grey; one bin, so that a white shirt in shade stays a white shirt). KMeans(2) on the square roots of those histograms (Hellinger distance) over all
-outfield-player detections gives the two kits; a detection farther from its nearer kit than
-0.6 of the distance between the kits (subs in bibs, a referee the detector called a player, two
-players overlapping) gets team -1.
+outfield-player detections gives the two kits; a detection far from both (goalkeepers, referees,
+subs in bibs) or about as close to one kit as to the other (two players overlapping) gets team -1.
 Per detection, not per track: ByteTrack ids switch when players cross, and a switched track
 would drag the wrong kit into a whole track.
 
@@ -42,7 +41,8 @@ DARK_V = 80                           # brightness below which an uncoloured pix
 N_BINS = HUE_BINS + 2
 KIT_COLS = [f"kit{i}" for i in range(N_BINS)]
 MIN_PIXELS = 15
-FAR_OF_GAP = 0.6                      # farther than this x the kit-to-kit distance = no team
+FAR = 0.6                             # Hellinger distance to the nearer kit beyond which: no team
+AMBIGUOUS = 0.8                       # nearer / farther distance above which: no team (between kits)
 FIT_SAMPLE = 30000
 SEED_ROUNDS = 5
 
@@ -80,6 +80,14 @@ def bin_names() -> list[str]:
     return [f"hue{i * step}-{(i + 1) * step}" for i in range(HUE_BINS)] + ["dark", "light"]
 
 
+def nearest(x: np.ndarray, centres: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Nearer kit of each row and whether the row clearly belongs to it."""
+    d = np.linalg.norm(x[:, None, :] - centres[None], axis=2)
+    lab = d.argmin(axis=1)
+    near, far = d.min(axis=1), d.max(axis=1)
+    return lab, (near <= FAR) & (near <= AMBIGUOUS * far)
+
+
 def kit_seeds() -> dict[str, np.ndarray]:
     return {
         "white": _hist(light=1.0),
@@ -101,21 +109,15 @@ def assign_teams(det: pd.DataFrame, kits: list[str] | None = None) -> tuple[pd.D
     if kits:
         centres_ = np.sqrt(np.stack([kit_seeds()[k] for k in kits]))
         for _ in range(SEED_ROUNDS):
-            d = np.linalg.norm(fx[:, None, :] - centres_[None], axis=2)
-            lab = d.argmin(axis=1)
-            near = d[np.arange(len(fx)), lab] <= FAR_OF_GAP * np.linalg.norm(centres_[0] - centres_[1])
-            centres_ = np.stack([fx[near & (lab == k)].mean(axis=0) for k in (0, 1)])
+            lab, keep = nearest(fx, centres_)
+            centres_ = np.stack([fx[keep & (lab == k)].mean(axis=0) for k in (0, 1)])
     else:
         centres_ = KMeans(n_clusters=2, n_init=10, random_state=0).fit(fx).cluster_centers_
-    x = np.sqrt(det.loc[ok, KIT_COLS].values)
-    dist = np.linalg.norm(x[:, None, :] - centres_[None], axis=2)
-    label = dist.argmin(axis=1)
-    own = dist[np.arange(len(x)), label]
-    limit = FAR_OF_GAP * float(np.linalg.norm(centres_[0] - centres_[1]))
-    det.loc[ok, "team"] = np.where(own <= limit, label, -1)
+    lab, keep = nearest(np.sqrt(det.loc[ok, KIT_COLS].values), centres_)
+    det.loc[ok, "team"] = np.where(keep, lab, -1)
     centres = {int(k): {b: round(float(v) ** 2, 2) for b, v in zip(bin_names(), c) if v ** 2 >= 0.05}
                for k, c in enumerate(centres_)}
-    return det, {"kits": centres, "far_limit": round(float(limit), 3),
+    return det, {"kits": centres, "kit_gap": round(float(np.linalg.norm(centres_[0] - centres_[1])), 3),
                  "player_detections_without_team_pct": round(float(100 * (det.loc[ok, "team"] < 0).mean()), 1)}
 
 
