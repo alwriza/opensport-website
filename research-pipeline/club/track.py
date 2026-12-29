@@ -248,7 +248,7 @@ def run(args: argparse.Namespace) -> None:
 
     # One class per track (the detector flickers between player and goalkeeper), teams per detection.
     det["track_cls"] = det.groupby("track")["cls"].transform(lambda s: s.mode().iat[0]).where(det.track >= 0, det.cls)
-    det, kits = assign_teams(det)
+    det, kits = assign_teams(det, args.kits.split(",") if args.kits else None)
 
     det.to_parquet(os.path.join(args.out, "detections.parquet"), index=False)
     frames_df.to_parquet(os.path.join(args.out, "frames.parquet"), index=False)
@@ -272,6 +272,7 @@ def main() -> None:
     p.add_argument("--end", type=float, default=0.0)
     p.add_argument("--device", default="cuda:0")
     p.add_argument("--detector", choices=["roboflow", "coco"], default="roboflow")
+    p.add_argument("--kits", default="", help="the two outfield kits, ours first, e.g. red,teal (see kits.py)")
     run(p.parse_args())
 
 
