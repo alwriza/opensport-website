@@ -15,7 +15,12 @@ about a quarter of the white players into the sky-blue team. Before that, SigLIP
 KMeans per track put 8 of 40 sampled tracks of red players into the teal team (Kyzylzhar -
 Zhaiyk).
 
-    python3 club/kits.py --run out/m1      # (re)assign teams in detections.parquet
+    python3 club/kits.py --run out/m1 [--kits red,teal]   # (re)assign teams in detections.parquet
+
+--kits names the two outfield kits (team 0 first) from KIT_SEEDS. Then the two centres start from
+those colours and are refined on the detections near them, so goalkeepers, referees and subs in bibs
+cannot pull a centre away: unseeded KMeans(2) on 40 s of Okzhetpes - Kyzylzhar split "goalkeeper in
+red + subs in yellow bibs" from "everyone else".
 """
 
 from __future__ import annotations
@@ -39,6 +44,14 @@ KIT_COLS = [f"kit{i}" for i in range(N_BINS)]
 MIN_PIXELS = 15
 FAR_OF_GAP = 0.75                     # farther than this x the kit-to-kit distance = no team
 FIT_SAMPLE = 30000
+SEED_ROUNDS = 5
+
+
+def _hist(**bins: float) -> np.ndarray:
+    h = np.zeros(HUE_BINS + 2, np.float32)
+    for name, v in bins.items():
+        h[bin_names().index(name.replace("_", "-"))] = v
+    return h / h.sum()
 
 
 def kit_histogram(frame: np.ndarray, x1: float, y1: float, x2: float, y2: float) -> np.ndarray:
@@ -67,7 +80,16 @@ def bin_names() -> list[str]:
     return [f"hue{i * step}-{(i + 1) * step}" for i in range(HUE_BINS)] + ["dark", "light"]
 
 
-def assign_teams(det: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+def kit_seeds() -> dict[str, np.ndarray]:
+    return {
+        "white": _hist(light=1.0),
+        "sky": _hist(hue180_210=0.25, hue210_240=0.25, light=0.5),
+        "red": _hist(hue330_360=0.5, hue0_30=0.3, dark=0.2),
+        "teal": _hist(hue150_180=0.4, hue180_210=0.4, dark=0.2),
+    }
+
+
+def assign_teams(det: pd.DataFrame, kits: list[str] | None = None) -> tuple[pd.DataFrame, dict]:
     """Adds 'team' (0/1, -1 = none) per detection; returns the kit centres for the record."""
     det = det.copy()
     det["team"] = -1
@@ -75,15 +97,24 @@ def assign_teams(det: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     fit = det[ok & det.px.between(-3, 123) & det.py.between(-3, 73)]  # on the pitch: no spectators in the fit
     if len(fit) > FIT_SAMPLE:
         fit = fit.sample(FIT_SAMPLE, random_state=0)
-    km = KMeans(n_clusters=2, n_init=10, random_state=0).fit(np.sqrt(fit[KIT_COLS].values))
+    fx = np.sqrt(fit[KIT_COLS].values)
+    if kits:
+        centres_ = np.sqrt(np.stack([kit_seeds()[k] for k in kits]))
+        for _ in range(SEED_ROUNDS):
+            d = np.linalg.norm(fx[:, None, :] - centres_[None], axis=2)
+            lab = d.argmin(axis=1)
+            near = d[np.arange(len(fx)), lab] <= FAR_OF_GAP * np.linalg.norm(centres_[0] - centres_[1])
+            centres_ = np.stack([fx[near & (lab == k)].mean(axis=0) for k in (0, 1)])
+    else:
+        centres_ = KMeans(n_clusters=2, n_init=10, random_state=0).fit(fx).cluster_centers_
     x = np.sqrt(det.loc[ok, KIT_COLS].values)
-    dist = np.linalg.norm(x[:, None, :] - km.cluster_centers_[None], axis=2)
+    dist = np.linalg.norm(x[:, None, :] - centres_[None], axis=2)
     label = dist.argmin(axis=1)
     own = dist[np.arange(len(x)), label]
-    limit = FAR_OF_GAP * float(np.linalg.norm(km.cluster_centers_[0] - km.cluster_centers_[1]))
+    limit = FAR_OF_GAP * float(np.linalg.norm(centres_[0] - centres_[1]))
     det.loc[ok, "team"] = np.where(own <= limit, label, -1)
     centres = {int(k): {b: round(float(v) ** 2, 2) for b, v in zip(bin_names(), c) if v ** 2 >= 0.05}
-               for k, c in enumerate(km.cluster_centers_)}
+               for k, c in enumerate(centres_)}
     return det, {"kits": centres, "far_limit": round(float(limit), 3),
                  "player_detections_without_team_pct": round(float(100 * (det.loc[ok, "team"] < 0).mean()), 1)}
 
@@ -91,9 +122,10 @@ def assign_teams(det: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--run", required=True)
+    p.add_argument("--kits", default="", help="two of: " + ", ".join(kit_seeds()) + " (team 0 first)")
     a = p.parse_args()
     path = os.path.join(a.run, "detections.parquet")
-    det, info = assign_teams(pd.read_parquet(path))
+    det, info = assign_teams(pd.read_parquet(path), a.kits.split(",") if a.kits else None)
     det.to_parquet(path, index=False)
     print(info, det[det.cls == PLAYER].team.value_counts().to_dict())
 
