@@ -3,7 +3,7 @@
 #   bash /kaggle/working/opensport/research-pipeline/club/kaggle_setup.sh
 set -euo pipefail
 PIPE=/kaggle/working/opensport/research-pipeline
-pip install -q ultralytics supervision==0.26.1 umap-learn gdown easyocr "git+https://github.com/roboflow/sports.git" 2>&1 | tail -3
+pip install -q ultralytics supervision==0.26.1 umap-learn gdown easyocr mplsoccer markdown "git+https://github.com/roboflow/sports.git" 2>&1 | tail -3
 mkdir -p /kaggle/working/weights
 cd /kaggle/working/weights
 [ -s football-player-detection.pt ] || gdown -q -O football-player-detection.pt "https://drive.google.com/uc?id=17PXFNlx-jI7VjVo_vQnB1sONjRyvoB-q"

@@ -29,6 +29,7 @@ pids=()
 tail -n 2 $K/m1_events.log $K/m2_events.log
 
 step post
+pip install -q mplsoccer markdown 2>&1 | tail -1
 bash $C/post.sh m1 0 0-2130,2915-5130 Жайык "3330,3660" "3305-3340,3630-3665" || echo "post m1 failed"
 bash $C/post.sh m2 0 984-3790,4732-7650 Окжетпес "3183,4814,5848,5867,6356,6667" \
   "3165-3190,4795-4825,5828-5872,6340-6362,6650-6672" || echo "post m2 failed"
