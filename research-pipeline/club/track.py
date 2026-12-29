@@ -11,7 +11,9 @@ Writes into --out:
   meta.json           fps, stride, timings
 
 Models: Roboflow sports YOLOv8 player/goalkeeper/referee/ball detector, ball detector on
-640 px tiles, pitch keypoint detector (32 points) -> homography, ByteTrack, SigLIP
+640 px tiles (6 per 1080p frame; on the whole frame at 1280 px it found the ball on 20 of 160
+match frames against 129 on tiles, see ball_check.py), pitch keypoint detector (32 points) ->
+homography, ByteTrack, SigLIP
 embeddings averaged per track -> UMAP -> KMeans(2) teams (as Roboflow's TeamClassifier,
 but per track instead of per crop).
 """
@@ -53,7 +55,7 @@ SIGLIP = "google/siglip-base-patch16-224"
 
 
 def tile_origins(w: int, h: int) -> list[tuple[int, int]]:
-    step = int(TILE * 0.85)
+    step = TILE  # side by side across (3 x 640 = 1920), overlapping only down (0 and 440)
 
     def axis(n: int) -> list[int]:
         starts = list(range(0, max(n - TILE, 0) + 1, step))
