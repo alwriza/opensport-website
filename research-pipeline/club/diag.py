@@ -19,11 +19,11 @@ import pandas as pd
 from analyze import PLAYER, orient, periods, possession, play_mask, L, W  # noqa: F401
 
 
-def spells(poss: pd.DataFrame) -> pd.Series:
+def spells(poss: pd.DataFrame) -> pd.DataFrame:
     s = poss.dropna(subset=["team_on_ball"])
     run = (s.team_on_ball != s.team_on_ball.shift()).cumsum()
-    g = s.groupby(run).t
-    return (g.max() - g.min() + 0.2)
+    g = s.groupby(run)
+    return pd.DataFrame({"team": g.team_on_ball.first(), "dur": g.t.max() - g.t.min() + 0.2})
 
 
 def main() -> None:
@@ -43,12 +43,13 @@ def main() -> None:
     pl = orient(players, "px", "py", spans)
     poss = possession(fr, pl, args.ours_team)
     sp = spells(poss)
-    print("spells", len(sp), "median_s", round(sp.median(), 2),
-          "share<1s", round((sp < 1).mean(), 3), "share<2s", round((sp < 2).mean(), 3))
+    d = sp.dur
+    print("spells", len(sp), "median_s", round(d.median(), 2),
+          "share<1s", round((d < 1).mean(), 3), "share<2s", round((d < 2).mean(), 3))
     for k in (0, 1, 2, 3):
-        print(f"  turnovers if spells shorter than {k} s are ignored:",
-              int(((sp >= k).astype(int).diff().fillna(0) != 0).sum() if k else len(sp) - 1),
-              "| spells >= k s:", int((sp >= k).sum()))
+        kept = sp[sp.dur >= k].team
+        changes = int((kept != kept.shift()).sum() - 1)
+        print(f"  ignoring spells shorter than {k} s: {changes} changes of possession (both teams)")
     for i, (t0, t1) in enumerate(halves, 1):
         h = raw[(raw.t >= t0) & (raw.t <= t1)]
         cx = h.ball_px.dropna()
