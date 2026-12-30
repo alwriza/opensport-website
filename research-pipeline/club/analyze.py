@@ -327,6 +327,8 @@ def main() -> None:
 
     det, frames, meta = load(args.run)
     frames = frames.copy()
+    off = ~(frames.ball_px.between(-3, L + 3) & frames.ball_py.between(-3, W + 3))
+    frames.loc[off, ["ball_px", "ball_py"]] = np.nan  # a bad homography can throw the ball 400 m off the pitch
     frames["play"] = play_mask(frames).values
     play_t = set(frames.t[frames.play])
     det = det[det.t.isin(play_t) & det.px.between(-3, L + 3) & det.py.between(-3, W + 3)]
