@@ -33,7 +33,6 @@ from config import CLASS_MAP, TDEED_FPS, TDEED_FRAME_WH, TDEED_MODEL, TDEED_THRE
 from metrics import CLASSES, Label, Pred, match, prf  # noqa: E402
 
 FINETUNED_MODEL = "SoccerNetBall_opensport"
-ACC_GRAD_ITER = 4  # one clip per step: two clips of 100 frames at 796x448 still OOM a 15 GB T4
 TOLERANCES_S = [0.48, 1.0]
 THRESHOLDS = [0.2, 0.3, 0.4, 0.5]
 
@@ -69,7 +68,7 @@ def build_args(config: dict, work: str, lr: float, epochs: int, epoch_frames: in
     )
 
 
-def train(data: str, tdeed: str, work: str, split: dict, lr: float, epochs: int, epoch_frames: int) -> None:
+def train(data: str, tdeed: str, work: str, split: dict, lr: float, epochs: int, epoch_frames: int, acc_grad: int) -> None:
     import numpy as np
     import torch
     from torch.utils.data import DataLoader
@@ -126,8 +125,11 @@ def train(data: str, tdeed: str, work: str, split: dict, lr: float, epochs: int,
         random.seed(seed)
         np.random.seed(seed)
 
-    # A T4 (15 GB) runs out of memory above one clip per step; accumulate gradients instead, as train_tdeed.py does.
-    loader = dict(batch_size=args.batch_size // ACC_GRAD_ITER, pin_memory=True, num_workers=args.num_workers, prefetch_factor=2,
+    # Clips per step = batch_size / acc_grad; the rest is gradient accumulation, as train_tdeed.py does.
+    # A 15 GB T4 needs acc_grad = batch_size (one clip per step); a 48 GB card fits more.
+    if args.batch_size % acc_grad:
+        raise SystemExit(f"--acc-grad {acc_grad} must divide the config batch size {args.batch_size}")
+    loader = dict(batch_size=args.batch_size // acc_grad, pin_memory=True, num_workers=args.num_workers, prefetch_factor=2,
                   persistent_workers=True, worker_init_fn=seed_worker)
     train_loader = DataLoader(train_data, shuffle=False, **loader)
     val_loader = DataLoader(val_data, shuffle=False, **loader)
@@ -139,7 +141,7 @@ def train(data: str, tdeed: str, work: str, split: dict, lr: float, epochs: int,
     model.load(torch.load(base_ckpt, map_location=os.environ["DEVICE"]))
 
     optimizer, scaler = model.get_optimizer({"lr": args.learning_rate})
-    steps = len(train_loader) // ACC_GRAD_ITER
+    steps = len(train_loader) // acc_grad
     scheduler = ChainedScheduler([
         LinearLR(optimizer, start_factor=0.01, end_factor=1.0, total_iters=args.warm_up_epochs * steps),
         CosineAnnealingLR(optimizer, steps * (args.num_epochs - args.warm_up_epochs)),
@@ -155,7 +157,7 @@ def train(data: str, tdeed: str, work: str, split: dict, lr: float, epochs: int,
     torch.save(model.state_dict(), ckpt)
     history = [{"epoch": -1, "val": before}]
     for epoch in range(args.num_epochs):
-        train_loss = model.epoch(train_loader, optimizer, scaler, lr_scheduler=scheduler, acc_grad_iter=ACC_GRAD_ITER)
+        train_loss = model.epoch(train_loader, optimizer, scaler, lr_scheduler=scheduler, acc_grad_iter=acc_grad)
         val_loss = model.epoch(val_loader)
         better = val_loss < best
         if better:
@@ -244,6 +246,7 @@ def main() -> None:
     parser.add_argument("--work", required=True, help="scratch dir for frames and outputs")
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--epochs", type=int, default=10)  # ~20 min each on a T4
+    parser.add_argument("--acc-grad", type=int, default=4, help="gradient accumulation steps; batch_size/acc_grad clips per step")
     parser.add_argument("--epoch-frames", type=int, default=200000, help="frames sampled per epoch")
     a = parser.parse_args()
     if a.epochs < 2:
@@ -256,7 +259,7 @@ def main() -> None:
     os.makedirs(work, exist_ok=True)
     os.chdir(tdeed)  # T-DEED reads data/<dataset>/... relative to its own folder
     sys.path.insert(0, tdeed)
-    train(data, tdeed, work, split, a.lr, a.epochs, a.epoch_frames)
+    train(data, tdeed, work, split, a.lr, a.epochs, a.epoch_frames, a.acc_grad)
     compare(data, tdeed, work, split)
 
 
