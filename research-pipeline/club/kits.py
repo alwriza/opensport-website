@@ -94,6 +94,13 @@ def kit_seeds() -> dict[str, np.ndarray]:
         "sky": _hist(hue180_210=0.25, hue210_240=0.25, light=0.5),
         "red": _hist(hue330_360=0.5, hue0_30=0.3, dark=0.2),
         "teal": _hist(hue150_180=0.4, hue180_210=0.4, dark=0.2),
+        # Not yet checked on a match (the four above were): starting points only, KMeans refines them.
+        # No green: grass-coloured pixels are dropped before the histogram.
+        "yellow": _hist(hue30_60=0.4, hue60_90=0.4, dark=0.2),
+        "orange": _hist(hue0_30=0.4, hue30_60=0.4, dark=0.2),
+        "blue": _hist(hue210_240=0.5, hue240_270=0.3, dark=0.2),
+        "purple": _hist(hue270_300=0.5, hue300_330=0.3, dark=0.2),
+        "black": _hist(dark=1.0),
     }
 
 

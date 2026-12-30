@@ -201,6 +201,8 @@ def main() -> None:
     res["match_baseline"] = {"ours_possession_pct": r1(100 * (held == ours).mean()),
                              "ours_block_without_ball_m": r1(base)}
     allc, dang = zones(to, ours)
+    res["loss_zones"] = {name: {str(third): {str(ch): int(v) for ch, v in row.items()} for third, row in df.iterrows()}
+                         for name, df in (("all", allc), ("dangerous", dang)) if df is not None}
 
     with open(os.path.join(args.rep, "deep.json"), "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False, indent=1)
