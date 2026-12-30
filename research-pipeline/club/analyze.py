@@ -310,6 +310,26 @@ def draw_formation(players, poss, ours, names, path) -> dict:
     return used
 
 
+
+def plot_timeline(tl, ours_name: str, path: str) -> None:
+    """Possession, ball position and pressure per 5-minute window. Running speed is left out: with a
+    moving broadcast camera it is not believable (see report_method.md)."""
+    fig, ax = plt.subplots(3, 1, figsize=(11, 8), sharex=True)
+    x = np.arange(len(tl))
+    ax[0].bar(x, tl.ours_possession_pct, color=OURS_C)
+    ax[0].axhline(50, color="grey", lw=0.8)
+    ax[0].set_ylabel(f"владение\n{ours_name}, %")
+    ax[1].plot(x, tl.ball_x_mean, marker="o", color="black")
+    ax[1].axhline(60, color="grey", lw=0.8)
+    ax[1].set_ylabel("мяч по длине, м\n(120 = их ворота)")
+    ax[2].plot(x, tl.ours_pressure_3m_pct, marker="o", color=OURS_C)
+    ax[2].set_ylabel("их касания под\nнашим прессингом ≤3 м, %")
+    ax[2].set_xticks(x, tl.index, rotation=60)
+    fig.suptitle("Ход матча по 5 минутам")
+    fig.tight_layout()
+    fig.savefig(path, dpi=130)
+    plt.close(fig)
+
 def main() -> None:
     a = argparse.ArgumentParser()
     a.add_argument("--run", required=True)
@@ -444,25 +464,7 @@ def main() -> None:
         fig.savefig(os.path.join(args.out, "shots.png"), dpi=130, bbox_inches="tight")
         plt.close(fig)
 
-    fig, ax = plt.subplots(4, 1, figsize=(11, 10), sharex=True)
-    x = np.arange(len(tl))
-    ax[0].bar(x, tl.ours_possession_pct, color=OURS_C)
-    ax[0].axhline(50, color="grey", lw=0.8)
-    ax[0].set_ylabel(f"владение\n{args.ours_name}, %")
-    ax[1].plot(x, tl.ball_x_mean, marker="o", color="black")
-    ax[1].axhline(60, color="grey", lw=0.8)
-    ax[1].set_ylabel("мяч по длине, м\n(120 = их ворота)")
-    ax[2].plot(x, tl.ours_pressure_3m_pct, marker="o", color=OURS_C)
-    ax[2].set_ylabel("их касания под\nнашим прессингом ≤3 м, %")
-    ax[3].plot(x, tl.ours_hsr_pct, marker="o", color=OURS_C, label=args.ours_name)
-    ax[3].plot(x, tl.opp_hsr_pct, marker="o", color=OPP_C, label=args.opp_name)
-    ax[3].set_ylabel(f"доля бега\n> {args.hsr_kmh:g} км/ч, %")
-    ax[3].legend()
-    ax[3].set_xticks(x, tl.index, rotation=60)
-    fig.suptitle("Ход матча по 5 минутам")
-    fig.tight_layout()
-    fig.savefig(os.path.join(args.out, "timeline.png"), dpi=130)
-    plt.close(fig)
+    plot_timeline(tl, args.ours_name, os.path.join(args.out, "timeline.png"))
 
     # Moments worth a look.
     moments = []
