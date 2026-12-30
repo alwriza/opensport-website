@@ -8,7 +8,7 @@ apt-get update -qq && apt-get install -y -qq ffmpeg > /dev/null
 TDEED_SHA=$(python3 -c "import config; print(config.TDEED_SHA)")
 [ -d /workspace/T-DEED ] || git clone -q https://github.com/arturxe2/T-DEED.git /workspace/T-DEED
 git -C /workspace/T-DEED checkout -q "$TDEED_SHA"
-pip install -q SoccerNet gdown timm tabulate opencv-python-headless
+pip install -q SoccerNet gdown timm tabulate opencv-python-headless wandb  # T-DEED inference.py imports wandb
 python3 fetch_tdeed_checkpoint.py /workspace/T-DEED
 python3 patch_tdeed.py /workspace/T-DEED
 nvidia-smi -L
