@@ -24,13 +24,11 @@ ROWS = [
     ("Входы в штрафную", lambda s, t: s[t]["entries"]["box"]),
     ("Атаки в финальной трети: левый / центр / правый, %",
      lambda s, t: " / ".join(str(s[t]["final_third_channels_pct"].get(k, 0)) for k in ("левый", "центр", "правый"))),
-    ("Скорость, км/ч (медиана)", lambda s, t: s[t]["running"]["median_kmh"]),
 ]
 
 
 def team_table(s: dict, ours: str, opp: str) -> str:
-    hsr = next(k for k in s[ours]["running"] if k.startswith("above_"))
-    rows = ROWS + [(f"Доля бега > {hsr[6:-7]} км/ч, %", lambda s, t: s[t]["running"][hsr])]
+    rows = ROWS  # running speeds left out: by broadcast video they came out unrealistic (22-30% of samples above 19.8 km/h)
     out = [f"| Показатель | {ours} | {opp} |", "|---|---|---|"]
     for name, get in rows:
         out.append(f"| {name} | {get(s, ours)} | {get(s, opp)} |")
@@ -47,8 +45,6 @@ def halves_table(s: dict, ours: str, opp: str) -> str:
         (f"Прессинг {ours} ≤ 3 м, %", lambda h: h[ours]["their_touches_under_3m_pct"]),
         (f"Потери {ours}", lambda h: h[ours]["lost"]),
         (f"Потери {opp}", lambda h: h[opp]["lost"]),
-        (f"Скорость {ours}, км/ч", lambda h: h[ours]["median_kmh"]),
-        (f"Скорость {opp}, км/ч", lambda h: h[opp]["median_kmh"]),
     ]
     for name, g in get:
         out.append(f"| {name} | " + " | ".join(str(g(s["by_half"][h])) for h in halves) + " |")
@@ -56,11 +52,11 @@ def halves_table(s: dict, ours: str, opp: str) -> str:
 
 
 def timeline_table(s: dict, ours: str, opp: str) -> str:
-    out = [f"| Отрезок | Владение {ours}, % | Мяч по длине, м | Прессинг {ours} ≤ 3 м, % | Бег > порога {ours} / {opp}, % |",
-           "|---|---|---|---|---|"]
+    out = [f"| Отрезок | Владение {ours}, % | Мяч по длине, м (120 = их ворота) | Прессинг {ours} ≤ 3 м, % |",
+           "|---|---|---|---|"]
     for r in s["timeline_5min"]:
         out.append(f'| {r["window"]} | {r.get("ours_possession_pct")} | {r.get("ball_x_mean")} | '
-                   f'{r.get("ours_pressure_3m_pct")} | {r.get("ours_hsr_pct")} / {r.get("opp_hsr_pct")} |')
+                   f'{r.get("ours_pressure_3m_pct")} |')
     return "\n".join(out)
 
 
