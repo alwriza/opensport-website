@@ -70,7 +70,8 @@ def build_args(config: dict, work: str, lr: float, epochs: int, epoch_frames: in
     )
 
 
-def train(data: str, tdeed: str, work: str, split: dict, lr: float, epochs: int, epoch_frames: int, acc_grad: int) -> None:
+def train(data: str, tdeed: str, work: str, split: dict, lr: float, epochs: int, epoch_frames: int, acc_grad: int,
+          keep: str) -> None:
     import numpy as np
     import torch
     from torch.utils.data import DataLoader
@@ -169,6 +170,12 @@ def train(data: str, tdeed: str, work: str, split: dict, lr: float, epochs: int,
         print(f"epoch {epoch}: train {train_loss:.5f} val {val_loss:.5f}{'  best' if better else ''}", flush=True)
     with open(os.path.join(work, "history.json"), "w") as f:
         json.dump(history, f, indent=1)
+    if keep == "last":
+        # Learning curves: the single validation match is too noisy to pick the epoch (on 8 matches no epoch
+        # beat the untrained model on it, so "best" kept the original weights and the test measured nothing).
+        torch.save(model.state_dict(), ckpt)
+        print(f"kept the last epoch (val {val_loss:.5f}) at {ckpt}", flush=True)
+        return
     print(f"kept val loss {best:.5f} at {ckpt}", flush=True)
 
 
@@ -249,6 +256,7 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--epochs", type=int, default=10)  # ~20 min each on a T4
     parser.add_argument("--acc-grad", type=int, default=4, help="gradient accumulation steps; batch_size/acc_grad clips per step")
+    parser.add_argument("--keep", choices=["best", "last"], default="best", help="checkpoint: lowest val loss, or the last epoch")
     parser.add_argument("--train-matches", type=int, help="train on only the first N training matches (learning curve)")
     parser.add_argument("--epoch-frames", type=int, default=200000, help="frames sampled per epoch")
     a = parser.parse_args()
@@ -266,7 +274,7 @@ def main() -> None:
     os.makedirs(work, exist_ok=True)
     os.chdir(tdeed)  # T-DEED reads data/<dataset>/... relative to its own folder
     sys.path.insert(0, tdeed)
-    train(data, tdeed, work, split, a.lr, a.epochs, a.epoch_frames, a.acc_grad)
+    train(data, tdeed, work, split, a.lr, a.epochs, a.epoch_frames, a.acc_grad, a.keep)
     # The comparison runs inference.py as a subprocess; on a 24 GB card it ran out of memory while this
     # process still held ~20 GB of cached training memory. Release it first.
     import gc

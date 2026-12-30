@@ -17,5 +17,7 @@ run() {  # name, then finetune.py arguments
   echo "=== $name done $(date -u +%T)"
 }
 run lr5e-5_all --lr 5e-5 --epochs 4
-run lr2e-4_n8 --lr 2e-4 --epochs 2 --train-matches 8
-run lr2e-4_n4 --lr 2e-4 --epochs 2 --train-matches 4
+# Learning curve: same schedule for every size, last epoch kept (val-best on one match kept the untrained model at 8).
+run curve_n4 --lr 2e-4 --epochs 2 --keep last --train-matches 4
+run curve_n8 --lr 2e-4 --epochs 2 --keep last --train-matches 8
+run curve_n13 --lr 2e-4 --epochs 2 --keep last
