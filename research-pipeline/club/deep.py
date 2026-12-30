@@ -86,9 +86,13 @@ def counter_press(to: pd.DataFrame, players: pd.DataFrame, poss: pd.DataFrame, t
 
 
 def transitions(to: pd.DataFrame, poss: pd.DataFrame, team: int, ours: int) -> dict:
-    """After each regain by `team`: does it reach the final third with the ball within 15 s, how fast."""
+    """After each regain by `team` outside the final third: does it reach the final third with the ball
+    within 15 s, how fast. (Regains already in the final third would count as instant.)"""
     times, n = [], 0
     for _, r in to[to.won_by == team].iterrows():
+        x0 = r.ball_px if team == ours else L - r.ball_px
+        if pd.isna(x0) or x0 > 80:
+            continue
         n += 1
         s = poss[(poss.t > r.t) & (poss.t <= r.t + 15)]
         s = s[s.team_on_ball == team]
@@ -210,7 +214,7 @@ def main() -> None:
     row("… через 3 с, м", lambda b: b["counter_press_nearest_m"]["3s"])
     row("… через 5 с, м", lambda b: b["counter_press_nearest_m"]["5s"])
     row("Через 3 с после потери свой игрок ближе 5 м к мячу, %", lambda b: b["counter_press_nearest_m"]["3s_within_5m_pct"])
-    row("После отбора дошли до финальной трети за 15 с, %", lambda b: b["transition_after_regain"]["to_final_third_in_15s_pct"])
+    row("После отбора вне финальной трети дошли до неё за 15 с, %", lambda b: b["transition_after_regain"]["to_final_third_in_15s_pct"])
     row("… медиана времени до финальной трети, с", lambda b: b["transition_after_regain"]["median_s_to_final_third"])
     row("… из них быстрее 8 с, %", lambda b: b["transition_after_regain"]["within_8s_pct"])
     row("Владений (отрезков с мячом)", lambda b: b["possession_spells"]["spells"])
