@@ -38,6 +38,8 @@ THRESHOLDS = [0.2, 0.3, 0.4, 0.5]
 
 
 def extract_frames(clip: str, out_dir: str) -> int:
+    if os.path.isdir(out_dir):  # already extracted by an earlier run sharing this frames folder
+        return len(os.listdir(out_dir))
     os.makedirs(out_dir)
     subprocess.run(
         ["ffmpeg", "-loglevel", "error", "-i", clip, "-q:v", "3", "-start_number", "0",
@@ -247,6 +249,7 @@ def main() -> None:
     parser.add_argument("--lr", type=float, default=2e-4)
     parser.add_argument("--epochs", type=int, default=10)  # ~20 min each on a T4
     parser.add_argument("--acc-grad", type=int, default=4, help="gradient accumulation steps; batch_size/acc_grad clips per step")
+    parser.add_argument("--train-matches", type=int, help="train on only the first N training matches (learning curve)")
     parser.add_argument("--epoch-frames", type=int, default=200000, help="frames sampled per epoch")
     a = parser.parse_args()
     if a.epochs < 2:
@@ -255,6 +258,10 @@ def main() -> None:
     data, tdeed, work = (os.path.abspath(p) for p in (a.data, a.tdeed, a.work))
     with open(os.path.join(data, "split.json")) as f:
         split = json.load(f)
+    if a.train_matches:
+        if a.train_matches > len(split["train"]):
+            raise SystemExit(f"--train-matches {a.train_matches}: only {len(split['train'])} training matches")
+        split["train"] = split["train"][:a.train_matches]
     print(f"split {split}", flush=True)
     os.makedirs(work, exist_ok=True)
     os.chdir(tdeed)  # T-DEED reads data/<dataset>/... relative to its own folder
