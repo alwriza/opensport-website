@@ -79,8 +79,6 @@ def main() -> None:
         parts += ["", "**События с мячом (T-DEED, уверенность ≥ 0,3)**", "",
                   "| Событие | " + " | ".join(ev) + " |", "|---" * (len(ev) + 1) + "|"]
         parts += [f"| {lab} | " + " | ".join(str(ev[t].get(lab, 0)) for t in ev) + " |" for lab in labels]
-    if s.get("ppda_estimate"):
-        parts += ["", "PPDA (оценка): " + ", ".join(f"{k} {v}" for k, v in s["ppda_estimate"].items())]
     parts += ["", "**По 5 минутам**", "", timeline_table(s, ours, opp)]
     with open(a.out, "w", encoding="utf-8") as f:
         f.write("\n".join(parts) + "\n")

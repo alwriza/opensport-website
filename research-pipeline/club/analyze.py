@@ -33,6 +33,8 @@ PLAYER, GOALKEEPER, REFEREE = 2, 1, 3
 L, W = 120.0, 70.0
 BOX_X, BOX_Y0, BOX_Y1 = 16.5, 14.85, 55.15
 NEAR_BALL_M = 2.5          # a player this close to the ball is on it
+MIN_SPELL_S = 2.0          # shorter spells on the ball are duel flicker, not possession: on Kyzylzhar -
+                           # Zhaiyk 26% of raw spells lasted < 1 s (one sample) and flipped 694 times
 MIN_VISIBLE = 4            # players of a team on a frame to count its shape at all
 WHOLE_TEAM = 8             # ... to read its whole formation
 PLAY_MIN_PEOPLE = 8        # frames with fewer people visible are not open play
@@ -112,7 +114,12 @@ def possession(frames: pd.DataFrame, players: pd.DataFrame, ours: int) -> pd.Dat
     state.loc[best.index[best[1 - ours].fillna(np.inf) < best[ours].fillna(np.inf)]] = 1 - ours
     out = frames[["t", "period", "ball_px", "ball_py"]].copy()
     out["touch"] = state.values
-    out["team_on_ball"] = state.ffill(limit=40).values  # 8 s at 5 fps
+    held = state.ffill(limit=40)  # 8 s at 5 fps
+    run = (held != held.shift()).cumsum()
+    t = pd.Series(held.index, index=held.index)
+    dur = t.groupby(run.values).transform("max") - t.groupby(run.values).transform("min") + 0.2
+    held[dur < MIN_SPELL_S] = np.nan  # flicker: the previous team keeps the ball
+    out["team_on_ball"] = held.ffill(limit=40).values
     return out
 
 
@@ -387,14 +394,6 @@ def main() -> None:
     if ev is not None:
         counts = ev.groupby(["team_on_ball", "label"]).size().unstack(fill_value=0)
         summary[f"events_conf_{EVENT_CONF:g}"] = {names[int(k)]: {lab: int(v) for lab, v in row.items()} for k, row in counts.iterrows()}
-        passes = ev[ev.label.isin(["PASS", "HIGH PASS", "CROSS"])]
-        # PPDA (estimate): their passes in their own 60% per our regain there, and the mirror.
-        their_passes = ((passes.team_on_ball == opp) & (passes.ball_px > 48)).sum()
-        our_regains = ((to.won_by == ours) & (to.ball_px > 48)).sum()
-        our_passes = ((passes.team_on_ball == ours) & (passes.ball_px < 72)).sum()
-        their_regains = ((to.won_by == opp) & (to.ball_px < 72)).sum()
-        summary["ppda_estimate"] = {names[ours]: r1(their_passes / our_regains) if our_regains else None,
-                                    names[opp]: r1(our_passes / their_regains) if their_regains else None}
         ev.to_csv(os.path.join(args.out, "events.csv"), index=False)
 
     # Per 5-minute windows of each half.
