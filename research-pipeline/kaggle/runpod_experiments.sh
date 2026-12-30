@@ -1,7 +1,7 @@
 #!/bin/bash
 # Night of 30 Dec 2026 on one RunPod GPU: a gentler full run, then a learning curve (4 and 8 of the 13
 # training matches) to see how much more gold data would help. Frames are extracted once and shared.
-#   bash /workspace/opensport/research-pipeline/kaggle/runpod_experiments.sh > /workspace/exp.log 2>&1 &
+#   ACC_GRAD=4 bash /workspace/opensport/research-pipeline/kaggle/runpod_experiments.sh   (4 on a 24 GB card, 2 on 48 GB) > /workspace/exp.log 2>&1 &
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 DATA=/workspace/data/opensport
@@ -11,7 +11,7 @@ run() {  # name, then finetune.py arguments
   local name=$1; shift
   mkdir -p /workspace/runs/$name && ln -sfn /workspace/frames /workspace/runs/$name/frames
   echo "=== $name start $(date -u +%T)"
-  DEVICE=cuda python -u finetune.py --data $DATA --tdeed /workspace/T-DEED --work /workspace/runs/$name --acc-grad 2 "$@"
+  DEVICE=cuda python -u finetune.py --data $DATA --tdeed /workspace/T-DEED --work /workspace/runs/$name --acc-grad "${ACC_GRAD:-2}" "$@"
   cp "$CKPT" /workspace/runs/$name/
   echo "=== $name done $(date -u +%T)"
 }
