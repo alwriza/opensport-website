@@ -267,6 +267,12 @@ def main() -> None:
     os.chdir(tdeed)  # T-DEED reads data/<dataset>/... relative to its own folder
     sys.path.insert(0, tdeed)
     train(data, tdeed, work, split, a.lr, a.epochs, a.epoch_frames, a.acc_grad)
+    # The comparison runs inference.py as a subprocess; on a 24 GB card it ran out of memory while this
+    # process still held ~20 GB of cached training memory. Release it first.
+    import gc
+    import torch
+    gc.collect()
+    torch.cuda.empty_cache()
     compare(data, tdeed, work, split)
 
 

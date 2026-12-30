@@ -9,6 +9,7 @@ CKPT=/workspace/T-DEED/checkpoints/SoccerNetBall/SoccerNetBall_opensport/checkpo
 mkdir -p /workspace/frames
 run() {  # name, then finetune.py arguments
   local name=$1; shift
+  if [ -f /workspace/runs/$name/comparison.json ]; then echo "=== $name already done"; return; fi
   mkdir -p /workspace/runs/$name && ln -sfn /workspace/frames /workspace/runs/$name/frames
   echo "=== $name start $(date -u +%T)"
   DEVICE=cuda python -u finetune.py --data $DATA --tdeed /workspace/T-DEED --work /workspace/runs/$name --acc-grad "${ACC_GRAD:-2}" "$@"
