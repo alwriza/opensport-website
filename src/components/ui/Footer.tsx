@@ -5,7 +5,7 @@ import { Brand } from "@/components/redesign/primitives";
 export default function Footer() {
   const copy = useDesignCopy();
   const { pathname } = useLocation();
-  if (!["/", "/demo/home", "/terms", "/privacy", "/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/about"].includes(pathname)) return null;
+  if (!["/", "/demo/home", "/terms", "/privacy", "/login", "/register", "/forgot-password", "/reset-password", "/verify-email", "/about", "/clubs"].includes(pathname)) return null;
   const homePath = pathname.startsWith("/demo") ? "/demo/home" : "/";
 
   return (
@@ -20,6 +20,7 @@ export default function Footer() {
         <Link to="/demo">{copy("Player profiles")}</Link>
         <Link to="/demo/coach-dashboard">{copy("Coach dashboard")}</Link>
         <Link to="/demo/ranking">{copy("National ranking")}</Link>
+        <Link to="/clubs">{copy("Match analysis for clubs")}</Link>
       </div>
       <div className="design-footer-column">
         <span className="design-eyebrow">{copy("Company")}</span>

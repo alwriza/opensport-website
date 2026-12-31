@@ -1139,3 +1139,37 @@ html { scroll-padding-top:calc(var(--navigation-height) + 20px); }
 /* App only (src/native/NativeChrome.tsx): shown while the device is offline. */
 .native-offline { position:fixed; top:env(safe-area-inset-top); inset-inline:0; z-index:60; display:flex; align-items:center; gap:10px; padding:10px var(--page-gutter); background:var(--ink); color:var(--paper); font-size:13px; line-height:1.4; }
 .native-offline svg { width:16px; height:16px; flex-shrink:0; }
+
+/* Clubs page (src/pages/Clubs.tsx): match analysis on request. */
+.club-how { margin-top:0; }
+.club-parts .landing-roadmap-item { grid-template-columns:56px minmax(0,1fr); }
+.club-request { padding:96px var(--page-gutter); display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); gap:clamp(48px,7vw,140px); scroll-margin-top:var(--navigation-height); }
+.club-honest { display:flex; flex-direction:column; gap:10px; margin-top:8px; padding-top:24px; border-top:1px solid var(--hairline); max-width:46ch; }
+.club-honest p { font-size:15px; line-height:1.6; color:var(--ink-60); }
+.club-form { display:flex; flex-direction:column; gap:22px; padding:32px; border-top:2px solid var(--pitch); background:#E9E7E0; min-width:0; }
+.club-field { display:flex; flex-direction:column; gap:8px; margin:0; padding:0; border:0; min-width:0; }
+.club-field>span,.club-field>legend { font:500 11px/1.4 'IBM Plex Mono',monospace; letter-spacing:.12em; text-transform:uppercase; color:var(--ink-80); padding:0; margin-bottom:8px; }
+.club-field>span { margin-bottom:0; }
+.club-field em { font-style:normal; color:var(--ink-60); text-transform:none; letter-spacing:.02em; }
+.club-field input,.club-field textarea { width:100%; min-height:48px; padding:12px 14px; border:1px solid #C8C4BA; border-radius:0; background:var(--paper); color:var(--ink); font:16px/1.4 Archivo,Arial,sans-serif; }
+.club-field textarea { resize:vertical; }
+.club-field input:focus,.club-field textarea:focus { outline:2px solid var(--pitch); outline-offset:-1px; border-color:var(--pitch); }
+.club-field input[aria-invalid=true] { border-color:var(--signal); }
+.club-field-error { color:var(--signal); font-size:13px; line-height:1.4; }
+.club-channels { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.club-channel { position:relative; min-height:48px; display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid #C8C4BA; background:var(--paper); font-size:15px; font-weight:600; color:var(--ink-80); cursor:pointer; }
+.club-channel input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none; }
+.club-channel[data-checked=true] { border-color:var(--pitch); background:var(--pitch); color:#fff; }
+.club-channel:has(input:focus-visible) { outline:2px solid var(--pitch); outline-offset:2px; }
+.club-submit { height:54px; font-size:16px; }
+.club-form-note { font-size:13px; line-height:1.5; color:var(--ink-60); }
+.club-form-sent { gap:14px; }
+.club-form-sent h3 { font-size:26px; font-weight:800; font-variation-settings:'wdth' 110; letter-spacing:-.02em; line-height:1.15; }
+.club-form-sent p { font-size:16px; line-height:1.6; color:var(--ink-80); }
+@media (max-width:1024px) {
+  .club-request { grid-template-columns:1fr; gap:40px; padding-block:64px; }
+}
+@media (max-width:640px) {
+  .club-request { padding:56px 20px; gap:32px; }
+  .club-form { padding:24px 18px; }
+}
