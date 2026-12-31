@@ -40,7 +40,7 @@ export default function Navbar() {
   const navigationRef = useRef<HTMLDivElement>(null);
   const openingDialog = useRef(false);
   const demo = location.pathname === "/demo" || location.pathname.startsWith("/demo/");
-  const landing = ["/", "/demo/home", "/about"].includes(location.pathname);
+  const landing = ["/", "/demo/home", "/about", "/clubs"].includes(location.pathname);
   const workspace = demo || isSignedIn;
   const homePath = demo ? "/demo/home" : "/";
   const playerPath = demo ? "/demo" : "/player-dashboard";
@@ -65,6 +65,7 @@ export default function Navbar() {
     { to: `${homePath}#pipeline`, label: copy("Pipeline") },
     { to: `${homePath}#roles`, label: copy("Who it is for") },
     { to: `${homePath}#science`, label: copy("Science") },
+    { to: "/clubs", label: copy("For clubs") },
     { to: "/about", label: copy("About") },
   ];
 
